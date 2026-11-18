@@ -17,7 +17,9 @@
 <meta name="twitter:title" content="REGAL Survival &amp; HR Explorer · SLS Model"/>
 <meta name="twitter:description" content="Concise DD tool for GPS/REGAL, SLS-009, and valuation — interactive survival, HR, and Monte Carlo explorer."/>
 <meta name="twitter:image" content="https://sls-model.vercel.app/og-image.png"/>
-<link rel="stylesheet" href="css/main.css?v=mobile-nav-1"/>
+<link rel="stylesheet" href="css/main.css?v=20261118-topline"/>
+<link rel="stylesheet" href="css/tutorial.css?v=20261029-layout"/>
+<link rel="stylesheet" href="css/failure-case.css?v=20261029-layout"/>
 
 </head>
 <body>
@@ -31,12 +33,12 @@
   <div id="bestEstStrip" class="best-est-strip embed-hide" role="region" aria-label="Biology-first risk-adjusted equity per share">
     <div class="best-est-item best-est-item--scenario" title="Biology-first clinical scenario: ELN prognostic mixture with risk-specific durable-response assumptions. Risk-adj equity $/sh uses separate user priors P(GPS)/P(SLS-009), not Tab 1 clinical P(win).">
       <span class="best-est-label">Scenario</span>
-      <span class="best-est-val best-est-val--scenario" id="bePresetLabel">ELN central · 10% OS LTFU · risk-adj @ P(GPS)=65%</span>
+      <span class="best-est-val best-est-val--scenario" id="bePresetLabel">Durable-family point sensitivity · separate from central PoS</span>
     </div>
     <div class="best-est-item" title="Projected marginal-arm readout HR from the biology-first Best Available Guess @ ~80 events — matches the final HR gauge. ELN groups construct the curves but are not test strata. Separate from valuation P(GPS).">
-      <span class="best-est-label">GPS readout HR <span class="tag m">model</span></span>
-      <span class="best-est-val" id="beGpsHr">—</span>
-      <span class="best-est-sub" id="beRidgeNote">Neutral-ridge HR ~0.45–0.64</span>
+      <span class="best-est-label">REGAL HR <span class="tag f">topline</span></span>
+      <span class="best-est-val" id="beGpsHr">0.59</span>
+      <span class="best-est-sub" id="beRidgeNote">p=0.035 · 24.0 vs 14.7 mo</span>
     </div>
     <span class="best-est-sep" aria-hidden="true">·</span>
     <div class="best-est-item" title="SLS-009 median OS ratio from biology-first best preset (benchmark mOS ÷ treatment mOS)">
@@ -64,18 +66,19 @@
   <div class="hdr-top">
     <div class="hdr-title-block">
       <h1>SELLAS Life Sciences ($SLS) — Interactive Model</h1>
-      <p class="hdr-hr-callout embed-hide" id="hdrHrCallout" title="Unstratified marginal-arm readout HR anchors — not disclosed trial data"><span class="tag m">HR anchors</span> Biology-first ~0.50 · Moderate DD ~0.64 · Legacy pooled ridge ~0.45–0.64</p>
+      <p class="hdr-hr-callout embed-hide" id="hdrHrCallout" title="Nov 17, 2026 REGAL topline. The 95% CI and Kaplan–Meier curves were not released."><span class="tag f">Locked</span> HR 0.59 · two-sided p=0.035 · median OS 24.0 vs 14.7 months · Nov 17, 2026</p>
       <div class="sub hdr-disclaimer">Primary-sourced models; adjustable sliders = undisclosed assumptions. <a href="#explain" class="hdr-link" aria-label="Go to Explain tab for methodology" onclick="document.querySelector('.tabbtn[data-tab=explain]').click();return false;">Go to Explain tab for methodology</a> &amp; full disclaimers. Not investment advice.</div>
     </div>
     <div class="readout-estimate no-embed" id="readoutEstimate" aria-live="polite" hidden>
-      <div class="re-main">Est. 80th event: <b id="reDate">—</b> <span class="tag m">model est.</span></div>
-      <div class="re-ci" id="reCI">90% CI: —</div>
+      <div class="re-main">Topline: <b id="reDate">Nov 17, 2026</b> <span class="tag f">locked</span></div>
+      <div class="re-ci" id="reCI">HR 0.59 · two-sided p=0.035 · mOS 24.0 vs 14.7 mo</div>
       <div class="re-pace" id="rePace" hidden></div>
-      <div class="re-meta"><span id="reEvents">78/80 events</span><span class="cite"><a id="reAnchorLink" href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">78 @ May 2026 PR</a></span></div>
+      <div class="re-meta"><span id="reEvents">80/80 events</span><span class="cite"><a id="reAnchorLink" href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">80 @ Oct 28, 2026 PR</a></span></div>
     </div>
   </div>
   <div class="hdr-tools-wrap no-print">
     <div class="hdr-tools">
+      <button type="button" class="tutorial-launch" id="btnTutorial" aria-haspopup="dialog">Tutorial</button>
       <button type="button" class="primary" id="btnShare" title="Copy URL with all slider state encoded in the hash — zero server storage">🔗 Copy share link</button>
       <button type="button" id="btnPrint" title="Print report with charts and scenario summary">🖨 Print report</button>
       <label><input type="checkbox" id="showUncertainty"/> Show uncertainty bands</label>
@@ -97,34 +100,39 @@
       <button type="button" class="mobile-nav-item" data-tab="explain">4 · Explain (ELI5 → PhD)</button>
       <button type="button" class="mobile-nav-item" data-tab="statistics">5 · The Statistics</button>
       <button type="button" class="mobile-nav-item" data-tab="biology">6 · The Biology</button>
+      <button type="button" class="mobile-nav-item" data-tab="failure">7 · Understanding the failure case</button>
+      <button type="button" class="mobile-nav-item" data-tab="km">8 · KM curves &amp; 95% CI</button>
     </nav>
   </div>
   <div class="tabnav" role="tablist" aria-label="Tab navigation">
-    <button class="tabbtn active" data-tab="gps" role="tab" aria-selected="true">1 · REGAL / GPS (Phase 3)</button>
-    <button class="tabbtn" data-tab="sls009" role="tab" aria-selected="false">2 · SLS-009 (Phase 2)</button>
-    <button class="tabbtn" data-tab="value" role="tab" aria-selected="false">3 · Valuation &amp; WT1 platform</button>
-    <button class="tabbtn" data-tab="explain" role="tab" aria-selected="false">4 · Explain (ELI5 → PhD)</button>
-    <button class="tabbtn" data-tab="statistics" role="tab" aria-selected="false">5 · The Statistics</button>
-    <button class="tabbtn" data-tab="biology" role="tab" aria-selected="false">6 · The Biology</button>
+    <button class="tabbtn active" data-tab="gps" role="tab" aria-selected="true">1 · REGAL / GPS</button>
+    <button class="tabbtn" data-tab="sls009" role="tab" aria-selected="false">2 · SLS-009</button>
+    <button class="tabbtn" data-tab="value" role="tab" aria-selected="false">3 · Valuation</button>
+    <button class="tabbtn" data-tab="explain" role="tab" aria-selected="false">4 · Explain</button>
+    <button class="tabbtn" data-tab="statistics" role="tab" aria-selected="false">5 · Statistics</button>
+    <button class="tabbtn" data-tab="biology" role="tab" aria-selected="false">6 · Biology</button>
+    <button class="tabbtn" data-tab="failure" role="tab" aria-selected="false" title="Understanding the failure case">7 · Failure case</button>
+    <button class="tabbtn" data-tab="km" role="tab" aria-selected="false" title="Kaplan–Meier shapes consistent with the locked hazard ratio, and the reconstructed 95% interval">8 · KM &amp; 95% CI</button>
   </div>
 </header>
 
 <div id="tab-gps" class="tabpage">
+  <div class="topline-lock-banner">Nov 17, 2026 topline is locked at HR <b>0.59</b>, two-sided p=<b>0.035</b>, median OS <b>24.0 vs 14.7</b> months. This tab is the pre-readout sensitivity explorer. Possible Kaplan–Meier shapes and the reconstructed 95% interval are on <a href="#km" onclick="document.querySelector('.tabbtn[data-tab=km]').click();return false;">KM &amp; 95% CI</a>.</div>
   <div class="tab-intro-bar">
     <details class="howworks howworks-inline">
       <summary>How this works</summary>
       <div class="howworks-body">
-      <p><span class="tag f">Fact</span> SELLAS reports <b>pooled</b> death counts (<a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank" rel="noopener">60</a> → <a href="https://www.globenewswire.com/news-release/2025/12/29/3210926/0/en/SELLAS-Life-Sciences-Provides-Update-on-Pivotal-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia-AML.html" target="_blank" rel="noopener">72</a> → <a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">78</a>) from an ITT trial (<a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a>) — not which arm each death belongs to. The <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank" rel="noopener">Aug 11 Q2 update</a> officially said “approaching” 80; interpreting that as 78 or 79 events is an explicit model assumption. No official announcement was found through Sep 18, but that later silence is <b>not</b> treated as an event-count bound because database lock and reporting can lag the event.</p>
+      <p><span class="tag f">Fact</span> SELLAS reports <b>pooled</b> death counts (<a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank" rel="noopener">60</a> → <a href="https://www.globenewswire.com/news-release/2025/12/29/3210926/0/en/SELLAS-Life-Sciences-Provides-Update-on-Pivotal-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia-AML.html" target="_blank" rel="noopener">72</a> → <a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">78</a> → <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">80</a>) from an ITT trial (<a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a>) — not which arm each death belongs to. The 80th event was announced <b>Oct 28, 2026</b>. On <b>Nov 17, 2026</b> SELLAS reported the primary analysis: HR <b>0.59</b>, two-sided p=<b>0.035</b>, median OS <b>24.0 vs 14.7</b> months. The 95% CI, Kaplan–Meier curve, and deaths per arm were not in that release. The Aug 11 “approaching” phrase is historical.</p>
       <p><b>What the chart shows:</b> Model overall-survival curves from randomization—not patient-level Kaplan–Meier estimates. Default curves mix favorable/intermediate/adverse prognostic assumptions within each arm; legacy mode uses one homogeneous curve per arm.</p>
       <p><b>Hazard ratio (HR):</b> Pike/O–E descriptive ratio from pooled marginal-arm risk sets. The published primary analysis is a Cox model stratified by CR1 duration, poor-vs-other cytogenetics, CR2/CRp2 and MRD. Poor cytogenetics is not the same category as ELN adverse. Because patient-level analysis factors are unavailable, the app does not reconstruct REGAL stratification or use ELN labels as test strata; HR 0.636 is the design alternative, not the formal win rule (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">Jamy &amp; Cicic 2025</a>).</p>
-      <p><b>Monte Carlo P(significant):</b> Sample documented input uncertainty → weight draws by an approximate Poisson event-increment likelihood → score the final analysis at 80 deaths. Endpoint reach by a selected date is reported separately. Percentile ribbons are model intervals, not observed confidence intervals.</p>
+      <p><b>Monte Carlo P(significant):</b> Sample documented input uncertainty → weight timing nuisance draws by a fixed-population multinomial pseudo-likelihood → average five independent efficacy families (default 20% each, including a null/shared-tail prior) → score exactly 80 deaths. The headline is that family average, not the durable-family Best Available Guess. Endpoint reach is separate. Percentile ribbons are model intervals, not confidence or credible intervals.</p>
       <p><b>Anchor-constrained inversion:</b> Mandatory constraint = reproduce event anchors (60/72/78). GPS cure fraction is the swept structural assumption (cw35/cw42/cw50 + inversion MC); least-squares solver derives implied BAT median/tail and GPS uncured mOS. HR and mOS are outputs — still non-identifiable along the GPS-cure ↔ BAT-heterogeneity ridge (<a href="https://www.reddit.com/r/pennystocks/comments/1h8v0zv/critique_of_confident_webs_sls_dd/" target="_blank" rel="noopener">critique thread</a>).</p>
       <details class="math-detail">
         <summary>Show math</summary>
         <div class="math-detail-body">
           <div class="formula">Expected observed deaths @ T = Σ<sub>enrollment</sub> N<sub>arm</sub> · w<sub>enroll</sub> · ∫ C(u)·[−dS(u)], where C(u)=(1−LTFU<sub>36</sub>)<sup>u/36</sup></div>
           <div class="formula">HR ≈ (O<sub>GPS</sub>/E<sub>GPS</sub>) ÷ (O<sub>BAT</sub>/E<sub>BAT</sub>) &nbsp;·&nbsp; Z = (Σ w(O−E)) / √(Σ w²V), using pooled marginal-arm risk sets</div>
-          <div class="formula">MC weight ∝ Pois(60|λ<sub>46</sub>) · Pois(12|λ<sub>58</sub>−λ<sub>46</sub>) · Pois(6|λ<sub>63</sub>−λ<sub>58</sub>) · P(Δ≤1 through optional m66 wording interpretation)</div>
+          <div class="formula">MC weight ∝ Multinom(60/72/78/80 increments @ m46/m58/m63/m68) · optional historical P(Δ≤1 @ m66 wording)</div>
           <div class="formula">Binding interim: weight × P(continue) · win = conditional power with ρ = √(60/80)</div>
         </div>
       </details>
@@ -135,8 +143,12 @@
     <button type="button" class="methodlink" onclick="toggleMethod('m-gps')">Methodology</button>
   </div>
   <div class="regal-limitations no-print" role="note">
-    <b>Limitations</b> <span class="tag u">caveats</span> — Blinded pooled death counts fix the timeline but <b>not the arm split</b> (GPS vs BAT): many parameter sets fit 60/72/78, including HR ≈ 1 null-effect worlds. The Sep 18 no-official-announcement status is weaker than an announced count and can be affected by reporting lag. HR gauges and curves are <span class="tag m">model outputs</span> from an unstratified marginal-arm score, not the SAP stratified Cox. Calendar months assume trial month 0 = 8 Feb 2021.
+    <b>Limitations</b> <span class="tag u">caveats</span> — The Nov 17 topline locks the primary HR, p-value, and medians. This explorer still varies assumptions that were open before that release. Many parameter sets still fit the older pooled counts 60/72/78/80. Exact death date vs announcement date can differ by reporting lag. HR gauges and curves are <span class="tag m">model outputs</span> from an unstratified marginal-arm score, not the SAP stratified Cox. Calendar months assume trial month 0 = 8 Feb 2021. See <a href="#failure" onclick="document.querySelector('.tabbtn[data-tab=failure]').click();return false;">Understanding the failure case</a>.
   </div>
+  <details class="cite-hub-panel no-print" id="citationHubPanel">
+    <summary><span class="tag f">fact</span> / <span class="tag a">assumption</span> Citation hub — open primary sources for every numeric claim</summary>
+    <div id="citationHubHost" class="cite-hub-host">Loading sources…</div>
+  </details>
   <section class="eln-model-panel no-print" aria-labelledby="elnModelTitle">
     <div class="eln-model-head">
       <div>
@@ -169,14 +181,18 @@
         <label>BAT 3y OS favorable %<input id="bat3Fav" type="number" min="0.1" max="79" step="0.1" value="33"></label>
         <label>BAT 3y OS intermediate %<input id="bat3Int" type="number" min="0.1" max="79" step="0.1" value="20"></label>
         <label>BAT 3y OS adverse %<input id="bat3Adv" type="number" min="0.1" max="79" step="0.1" value="4"></label>
-        <label>GPS durable favorable %<input id="gpsDurFav" type="number" min="0" max="85" step="1" value="74"></label>
-        <label>GPS durable intermediate %<input id="gpsDurInt" type="number" min="0" max="85" step="1" value="51"></label>
-        <label>GPS durable adverse %<input id="gpsDurAdv" type="number" min="0" max="85" step="1" value="0"></label>
-        <label>Non-durable survival multiplier<input id="gpsNonDurableGain" type="number" min="1" max="2" step="0.05" value="1"></label>
+        <label>GPS durable favorable %<input id="gpsDurFav" type="number" min="0" max="85" step="1" value="35"></label>
+        <label>GPS durable intermediate %<input id="gpsDurInt" type="number" min="0" max="85" step="1" value="20"></label>
+        <label>GPS durable adverse %<input id="gpsDurAdv" type="number" min="0" max="85" step="1" value="2"></label>
+        <label>Non-durable survival multiplier<input id="gpsNonDurableGain" type="number" min="1" max="2" step="0.05" value="1.2"></label>
         <label>BAT post-randomization HCT %<input id="batXtx" type="number" min="0" max="30" step="1" value="12"></label>
         <label>GPS post-randomization HCT %<input id="gpsXtx" type="number" min="0" max="30" step="1" value="12"></label>
+        <label>HCT transition month<input id="txMonth" type="number" min="1" max="18" step="1" value="6"></label>
+        <label>Post-HCT residual median<input id="txMedian" type="number" min="6" max="36" step="0.5" value="16"></label>
+        <label>Post-HCT long-tail %<input id="txCure" type="number" min="0" max="80" step="1" value="45"></label>
       </div>
-      <p id="elnUncertaintySummary" class="field-note">Preset ranges: mix 15–32 / 42–62 / 16–35%; BAT subgroup mOS 16–25 / 13.5–20.2 / 9–16m; subgroup 3y OS 25–42 / 14–25 / 1–9%. All are assumption ranges.</p>
+      <p id="elnUncertaintySummary" class="field-note">Assumption ranges include ELN mix/outcomes; arm-specific HCT 3–25%; HCT timing 3–12m; post-HCT median 10–26m and tail 25–60%; WCLFU 2–15%; and enrollment timing/shape. REGAL-specific values are undisclosed. Correlated draws share latent BAT-outcome, efficacy, HCT-rate and post-HCT factors.</p>
+      <details class="cite-field-details" id="elnCiteDetails"><summary>Per-field sources &amp; assumption labels</summary><div id="elnCiteHost"></div></details>
     </details>
   </section>
   <section class="master-sweep no-print" id="masterSweepPanel" aria-labelledby="masterSweepTitle">
@@ -187,8 +203,8 @@
       </div>
       <div class="master-sweep-readout" aria-live="polite">
         <b id="masterSweepLabel">Biology-first</b>
-        <span>HR <b id="masterSweepHr">~0.50</b></span>
-        <span id="masterSweepFit">60/72/78 fit ✓</span>
+        <span>HR <b id="masterSweepHr">~0.75</b></span>
+        <span id="masterSweepFit">60/72/78/80 fit ✓</span>
       </div>
     </div>
     <label class="sr-only" for="masterSweep">Sweep from constrained bearish to bullish REGAL outcomes</label>
@@ -197,7 +213,7 @@
       <span>Constrained bear<br><small>HR ~0.83 · miss</small></span>
       <span>Critique<br><small>HR ~0.74</small></span>
       <span>Moderate<br><small>HR ~0.64</small></span>
-      <span>Biology-first<br><small>HR ~0.50</small></span>
+      <span>Biology-first<br><small>HR ~0.75</small></span>
       <span>Bull<br><small>HR ~0.42</small></span>
     </div>
     <div class="test-weight-control">
@@ -213,33 +229,34 @@
       </label>
     </div>
     <p class="test-weight-note">The published design specifies a stratified Cox model, but the required patient-level factors are unavailable. The default is therefore an unstratified marginal-arm log-rank score; FH(0,1) is an exploratory sensitivity that gives later deaths more influence and can favor delayed separation.</p>
-    <p class="master-sweep-note" id="masterSweepNote">Drag to update both survival curves in real time. Uncertainty bands turn on automatically. Some conservative ELN points do not fit all blinded event anchors and are reported as misses rather than forced to fit; this is a one-dimensional scenario tour, not a posterior percentile.</p>
-    <p class="master-sweep-note" id="masterSweepStateDescription" aria-live="polite">Current state: ELN-explicit · durable responders only. Projected final HR updates with the active model.</p>
+    <p class="master-sweep-note" id="masterSweepNote">Drag to update efficacy survival curves in real time. Timing-anchor fit is evaluated separately, so this efficacy sweep cannot manufacture evidence from pooled counts. It is a one-dimensional point-family scenario tour, not a model percentile.</p>
+    <p class="master-sweep-note" id="masterSweepStateDescription" aria-live="polite">Current state: ELN-explicit · durable responders only. Exact-80 model HR updates with the active point family (biology-first ~0.75).</p>
   </section>
   <div class="methodpanel" id="m-gps" hidden>
-    <b>What this tab computes.</b> Given arm-level survival curves you set, it (1) checks them against the announced blinded event counts, (2) estimates the hazard ratio and its statistical significance, and (3) runs a Bayesian Monte-Carlo posterior over the final HR.
+    <b>What this tab computes.</b> Given arm-level survival curves you set, it (1) compares a separate timing model with announced blinded event counts, (2) estimates HR and significance at the exact 80-event information set, and (3) runs a pseudo-likelihood-weighted model sensitivity over final HR. It is not a formal probability posterior.
     <h4>1 · Survival &amp; events</h4>
     Default ELN mode builds favorable/intermediate/adverse BAT curves from subgroup mOS and 3-year OS assumptions, then allocates GPS durable responders within each risk group. Those subgroup curves are mixed first to form marginal BAT and GPS curves; ELN labels do not define the efficacy-test strata. Non-durable GPS patients follow their ELN baseline unless leaky benefit is selected. Legacy mode retains the homogeneous Weibull/mixture-cure family. Expected deaths use 63 patients per arm (126 randomized).
     <h4>2 · Hazard ratio &amp; significance</h4>
     HR is descriptive via the Pike/O–E estimator. The implemented verdict uses the expected <b>unstratified marginal-arm log-rank score</b> <code>Z = (Σ w·(O−E))/√(Σ w²·V)</code> computed from censor-adjusted marginal risk sets (unweighted <code>w=1</code>; optional Fleming-Harrington <code>w=1−S_pool</code>). REGAL's primary factors include poor-vs-other cytogenetics, but subgroup allocations, joint strata and arm effects are unavailable; the app does not invent them or substitute ELN adverse. The former unsourced 0.90 information-efficiency multiplier has been removed. Win = <code>Z ≥ 2.01</code> (the modeled O'Brien-Fleming final boundary, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">design paper</a>); HR 0.636 is the proportional-hazards design reference, not a second verdict rule. The interim HR ≈0.547 is likewise a model translation of the assumed OBF boundary—not a disclosed result.
-    <h4>3 · Monte-Carlo posterior</h4>
-    Sample priors with truncated-normal draws (slider = center, 1σ band = spread) → weight continuously by the <b>Poisson likelihood</b> of 60, +12, and +6 observed event increments. The optional Aug interpretation adds P(≤1 event after the May anchor); confirmed-only mode omits it. Binding interim mode weights by P(continue) and reports conditional power. Informational mode applies neither continuation nor futility selection. Every draw samples a T80 path, so event-time uncertainty is integrated rather than replaced by a median trigger.
+    <h4>3 · Monte-Carlo model sensitivity</h4>
+    Sample timing nuisance assumptions and weight them by one coherent multinomial likelihood for the fixed 126-person process, now including the announced 80th death at trial month 68 (Oct 28, 2026). Efficacy priors remain independent and are averaged across null/shared-tail, proportional-hazards, delayed/waning, durable/cure, and leaky/responder families. T80 is the announced timing bound; final score increments are normalized to confirmed pooled event indices 60/72/78/80, so D is exactly 80 on every draw. Arm-level HR/Z were not disclosed.
     <h4>4 · Anchor-constrained inversion (inverse mixture-cure fit)</h4>
-    <b>Direct parameterization</b> sets arm curves and checks announced pooled counts. <b>Anchor-constrained inversion</b> optimizes against 60 @ m46, 72 @ m58, and 78 @ m63 while sweeping the <b>GPS absolute plateau</b>. The optional Aug &lt;80 interpretation is separately toggleable. With BAT constrained by biology, the solver derives BAT median/tail and GPS post-onset residual median; all fitted quantities remain non-identifiable without the arm split. Practitioner framing: <a href="https://www.reddit.com/r/ValueInvesting/comments/1ri8rrb/sls_deepest_due_diligence_for_regal_trial_from_a/" target="_blank" rel="noopener">u/Confident-Web-7118 Part 1</a> · critique: <a href="https://www.reddit.com/r/pennystocks/comments/1h8v0zv/critique_of_confident_webs_sls_dd/" target="_blank" rel="noopener">u/uhdisj41</a>.
+    <b>Direct parameterization</b> sets arm curves and checks announced pooled counts. <b>Anchor-constrained inversion</b> optimizes against 60 @ m46, 72 @ m58, and 78 @ m63 while sweeping the <b>GPS absolute plateau</b>. The historical Aug &lt;80 wording sensitivity is separately toggleable and default-off (superseded by the Oct 28 80 @ m68 announcement). With BAT constrained by biology, the solver derives BAT median/tail and GPS post-onset residual median; all fitted quantities remain non-identifiable without the arm split. Practitioner framing: <a href="https://www.reddit.com/r/ValueInvesting/comments/1ri8rrb/sls_deepest_due_diligence_for_regal_trial_from_a/" target="_blank" rel="noopener">u/Confident-Web-7118 Part 1</a> · critique: <a href="https://www.reddit.com/r/pennystocks/comments/1h8v0zv/critique_of_confident_webs_sls_dd/" target="_blank" rel="noopener">u/uhdisj41</a>.
     <div class="callout-note">Poke holes: the arm split is unidentifiable (blinded); priors do heavy lifting; the log-rank z is an expectation, not a patient-level resimulation; actual within-stratum data, futility details and test weighting are unavailable. External public models (Vola Corvidae, MoAlbaek) are useful comparators, not model truth. Full citations in References below.</div>
     <h4 class="mt-md">Math verification (Jul 2026)</h4>
-    <div class="prose-sm">Audited inline functions against the formulas above: mixture-cure / Weibull survival (<code>S<sub>BAT</sub>=c+(1−c)·exp(−(t/λ)<sup>k</sup>)</code>, median scale <code>λ=bat/ln2<sup>1/k</sup></code>); ITT transplant mix; enrollment-weighted expected deaths; marginal-arm Pike HR <code>(O/E)<sub>GPS</sub>/(O/E)<sub>BAT</sub></code>; unstratified log-rank Z + OBF conditional power (<code>ρ=√(60/D)</code>); Poisson increment likelihood; inverse least-squares fit; SLS-009 fold/HR-equiv <code>bench/arm</code> under exponential assumption; valuation <code>peak=starts×pen×years×price</code>, EV=peak×multiple+platform. Regression tests verify that ELN relabeling cannot alter a fixed pair of marginal curves.</div>
+    <div class="prose-sm">Audited formulas include mixture-cure/Weibull survival; ITT transplant mixtures; enrollment and WCLFU; a finite-population multinomial timing likelihood; exact-80 interval-normalized marginal log-rank/Pike scoring; OBF conditional power; and model-family averaging. ELN constructs mixtures only; efficacy remains pooled because actual SAP strata cannot be reconstructed. The exact patient-level event order and risk sets are unavailable, so interval score normalization is an explicit aggregate-data approximation.</div>
   </div>
 
 <div class="wrap">
   <!-- CONTROLS -->
   <div class="card">
     <h2>Scenario controls</h2>
+    <p class="field-note lock-banner" id="legacyLockBanner" hidden></p>
 
     <div class="preset-start" id="presetStart" data-regal-mode="forward">
       <div class="pgrp">Start here</div>
       <div class="presets presets-best">
-        <button type="button" class="p p-def p-best" data-preset="best" data-regal-mode="forward" title="Biology-first central case: 43.5% mix-weighted GPS durable allocation, 10% independent OS WCLFU by month 36, equal 12% post-randomization HCT sensitivity, and fixed ELN BAT assumptions. The durability allocation was minimally recalibrated to restore anchor compatibility after removing unsupported 26% censoring. Binding interim remains a modeling choice.">Best Available Guess ★<span class="p-sub">10% OS LTFU · 43.5% weighted durability · anchor-compatible</span></button>
+        <button type="button" class="p p-def p-best" data-preset="best" data-regal-mode="forward" title="Independent durable-family point sensitivity. The central PoS below instead averages five efficacy families, including null/shared-tail, and uses pooled anchors only for timing nuisance parameters.">Durable point sensitivity ★<span class="p-sub">independent efficacy assumptions · not anchor-fitted</span></button>
         <button type="button" class="p" data-preset="moderate" data-regal-mode="forward" title="Moderate durable-response assumptions with a marginal-arm readout HR ~0.64 at ~80 events. This fixed point overpredicts the blinded event anchors and is an assumption sensitivity, not an anchor fit.">Moderate DD (~0.64 HR)<span class="p-sub">Moderate ELN mixture · 69/85/89 event miss</span></button>
       </div>
       <div class="pgrp-hint callout-note" data-regal-mode="forward" id="bestIaCallout">The model-implied interim effect can cross the translated OBF boundary even though IDMC continued. That indicates tension between this structural scenario and the unknown stopping implementation; it is not evidence that the disclosed interim HR was above or below 0.547.</div>
@@ -247,9 +264,9 @@
         <input type="checkbox" id="mcFloor" checked> <b>Binding interim IA</b>
         <span class="p-sub">Toggle only — same survival as Best Available Guess. MC weights P(continue) when checked.</span>
       </label>
-      <label class="ia-toggle callout-note" for="assumeStatus" title="Optional interpretation of the Aug 11 phrase “approaching 80.” SELLAS did not disclose a numeric event count or data cutoff.">
-        <input type="checkbox" id="assumeStatus" checked> <b>Interpret Aug 11 “approaching” as &lt;80 events</b>
-        <span class="p-sub">Model assumption, enabled by default. Uncheck to project from confirmed 78 @ May only.</span>
+      <label class="ia-toggle callout-note" for="assumeStatus" title="Historical sensitivity only. The Aug 11 Q2 phrase “approaching 80” never disclosed a numeric count or cutoff, and is superseded by the Oct 28 80th-event announcement.">
+        <input type="checkbox" id="assumeStatus"> <b>Historical sensitivity: Aug 11 “approaching” as &lt;80</b>
+        <span class="p-sub">Default off. Superseded by the Oct 28 80 @ m68 announcement; enable only to replay the pre-announcement wording sensitivity.</span>
       </label>
     </div>
 
@@ -442,7 +459,7 @@
       <div class="stat gps"><div class="k">GPS 3-year OS (from-rand clock)</div><div class="v" id="oGps3">–</div></div>
       <div class="stat"><div class="k">Pooled median OS (from rand / IRM)</div><div class="v" id="oPoolMed">–</div><div class="stat-sub" id="oPoolCr2">CR2-onset: –</div></div>
       <div class="stat"><div class="k">RMST gain, GPS−BAT (48-mo horizon)</div><div class="v" id="oRmst">–</div></div>
-      <div class="stat"><div class="k">Projected 80th event</div><div class="v" id="o80">–</div></div>
+      <div class="stat"><div class="k">Announced 80th event</div><div class="v" id="o80">–</div></div>
     </div>
     <p class="cw-note" id="leadTimeNote" style="margin-top:0">Lead-time sensitivity: event fit is a post-selection cohort; lead-time does not relax IA non-stop.</p>
 
@@ -487,7 +504,8 @@
       <div class="row"><span>Events @ m46 (announced 60) <span class="cite"><a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank" rel="noopener">[source]</a></span></span><span><b id="e1">–</b> &nbsp;<span id="b1" class="badge">–</span></span></div>
       <div class="row"><span>Events @ m58 (announced 72) <span class="cite"><a href="https://www.globenewswire.com/news-release/2025/12/29/3210926/0/en/SELLAS-Life-Sciences-Provides-Update-on-Pivotal-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia-AML.html" target="_blank" rel="noopener">[source]</a></span></span><span><b id="e2">–</b> &nbsp;<span id="b2" class="badge">–</span></span></div>
       <div class="row"><span>Events @ m63 (announced 78) <span class="cite"><a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">[source]</a></span></span><span><b id="e3">–</b> &nbsp;<span id="b3" class="badge">–</span></span></div>
-      <div class="row"><span>Optional model interpretation @ m66 (“approaching” → &lt;80) <span class="cite"><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank" rel="noopener">[Q2 wording]</a></span></span><span><b id="e4">–</b> &nbsp;<span id="b4" class="badge">–</span></span></div>
+      <div class="row"><span>Events @ m68 (announced 80) <span class="cite"><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">[Oct 28]</a></span></span><span><b id="e5">–</b> &nbsp;<span id="b5" class="badge">–</span></span></div>
+      <div class="row"><span>Historical Aug sensitivity @ m66 (“approaching” → &lt;80) <span class="cite"><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank" rel="noopener">[Q2 wording]</a></span></span><span><b id="e4">–</b> &nbsp;<span id="b4" class="badge">–</span></span></div>
       <div class="row"><span>Pooled median OS (announced &gt;13.5m) <span class="cite"><a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank" rel="noopener">[source]</a></span></span><span><b id="pm">–</b> &nbsp;<span id="bpm" class="badge">–</span></span></div>
       <div class="row" style="color:var(--muted);font-size:12px"><span>Patients with ≥36-mo follow-up @ m63</span><span id="fu36">–</span></div>
     </div>
@@ -502,7 +520,18 @@
 <div class="mc-section">
   <div class="card mc-panel">
     <h2 id="mcPanelTitle">Monte Carlo — final-HR distribution</h2>
-    <div id="mcPanelHint" class="panel-lead">Samples truncated-normal priors and <b>weights every draw continuously by the Poisson likelihood</b> of 60 @ m46, +12 to m58, and +6 to m63. When enabled, the explicit Aug sensitivity also weights P(≤1 additional event by m66). Each draw mixes ELN components into marginal arm curves before applying the unstratified modeled log-rank Z &gt; 2.01; this is not uncertainty over the unavailable SAP strata. HR 0.636 from the <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">design paper</a> is the PH reference. September announcement silence is not converted into a count.</div>
+    <div id="mcPanelHint" class="panel-lead">Confirmed pooled 60/72/78/80 counts update only the separate event-timing nuisance model through a fixed-126 multinomial pseudo-likelihood. They do not fit GPS efficacy. Final efficacy is scored at the exact 80-event information set. The headline P(significant) is the five-family average (default 20% each, including null) — not the durable-family Best Available Guess. After you run, the durable and responder rows are the “if I still believe that biology” numbers. The historical August wording sensitivity is off by default.</div>
+    <details class="model-family-weights"><summary>Efficacy-family weights (configurable assumptions)</summary>
+      <div class="eln-input-grid">
+        <label>Null / shared tail %<input id="familyWeightNull" type="number" min="0" max="100" step="1" value="20"></label>
+        <label>Proportional hazards %<input id="familyWeightPh" type="number" min="0" max="100" step="1" value="20"></label>
+        <label>Delayed / waning %<input id="familyWeightDelayed" type="number" min="0" max="100" step="1" value="20"></label>
+        <label>Durable / cure %<input id="familyWeightDurable" type="number" min="0" max="100" step="1" value="20"></label>
+        <label>Leaky / responder %<input id="familyWeightResponder" type="number" min="0" max="100" step="1" value="20"></label>
+      </div>
+      <p class="field-note">Weights normalize to 100%. They are model probabilities, not fitted estimates. Null/shared-tail mass is retained explicitly.</p>
+      <p class="field-note">Interior truncated-normal inputs are latent-shifted so the declared center is the sampled mean. A center exactly on a bound cannot be the mean of a continuous non-degenerate distribution; in legacy pooled mode, 0% BAT tail (SD 2.5pp) samples an actual mean ≈2.0%, and 0% HCT (SD 4pp) ≈3.2%.</p>
+    </details>
     <div class="mc-toolbar">
       <button class="p p-run" id="mcRun">▶ Run simulation (~4s)</button>
       <button class="p" id="mcNeutral" data-regal-mode="forward">Set Best Available Guess priors</button>
@@ -599,7 +628,7 @@
 <details class="feat-panel" id="panelT80">
   <summary>Time-to-80th-event simulator <span class="tag m">model</span></summary>
   <div class="panel-body">
-    <p class="cw-note">Conditional Poisson waiting-time simulation from confirmed <b>78 @ m63</b> and the optional interpretation of Aug 11 “approaching” as <b>&lt;80 @ m66</b>. The hidden Aug 11 count is modeled as 78 or 79, then each path waits for two or one deaths. Runs 2,000 reduced-precision paths in a background worker. No official announcement was found through Sep 18, but event time may precede announcement after database lock and review.</p>
+    <p class="cw-note">The 80th event was <b>announced Oct 28, 2026</b> (trial month 68). Exact death date was not separately disclosed; this panel now treats T80 as that public timing bound rather than a forward prediction. Historical Aug “approaching” wording is superseded. Topline on Nov 17, 2026 locked HR 0.59 (p=0.035). This panel is the historical timing model.</p>
     <button class="p p-run" id="t80Run">▶ Simulate 2k paths</button>
     <span id="t80Status" class="run-status"></span>
     <div id="t80Stats" class="stats-line"></div>
@@ -661,7 +690,7 @@
 <details class="feat-panel" id="panelBacktest">
   <summary>Milestone backtest — what would P(win) have been then? <span class="tag m">model</span></summary>
   <div class="panel-body">
-    <p class="cw-note">At each historical milestone, shows HR and P(win) using a <b>truncated Poisson likelihood</b> (only event counts announced by that date) while holding today’s slider values fixed — it does <em>not</em> re-fit parameters with hindsight. Honest caveat: retrospective structure + current priors, not what was knowable or modeled in real time.</p>
+    <p class="cw-note">At each historical milestone, shows HR and P(win) using the finite-population multinomial timing pseudo-likelihood truncated to counts then announced, while holding today’s efficacy assumptions fixed. It does not re-fit efficacy from pooled counts.</p>
     <div class="milestone-cards" id="backtestCards"></div>
   </div>
 </details>
@@ -730,7 +759,7 @@
         <tr><td>BAT median (from rand)</td><td>10 mo (historical anchor)</td><td>10 mo — <b>Optimistic cure (~85%)</b></td></tr>
         <tr><td>GPS cure fraction</td><td>42–48% (output ≈42% anchored)</td><td>42% fixed (+ optional auto-fit)</td></tr>
         <tr><td>GPS uncured median</td><td>34–39 mo</td><td>36 mo</td></tr>
-        <tr><td>Expected topline Cox HR</td><td>0.35–0.50 (press release range)</td><td>Model-derived; MC with non-binding IA → ~85%+ P(win)</td></tr>
+        <tr><td>Expected topline Cox HR</td><td>0.35–0.50 (CW / press-range claim)</td><td><span class="tag a">assumption</span> CW optimistic ridge; app central five-family average is ~22% P(sig), not 85%+. Run MC under the stated priors.</td></tr>
         <tr><td>Model-internal HR (cure MC)</td><td>0.13–0.30 (NPH distortion)</td><td>Lower under mixture-cure — not headline HR</td></tr>
         <tr><td>P(success) posterior</td><td>99.9% (Part 2, all BAT uncertainty)</td><td>Run MC — differs by priors &amp; IA binding</td></tr>
       </tbody>
@@ -770,7 +799,7 @@
       <div><b>Test:</b> Primary Cox model stratified by CR1 duration, poor-vs-other cytogenetics, CR2/CRp2 and MRD; one-sided α=0.025 with Lan-DeMets O'Brien-Fleming spending. ELN adverse is not the poor-cytogenetics stratum. Displayed Z boundaries are model approximations, not published constants <span class="tag v">verified design</span> <span class="cite"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">[design]</a></span></div>
       <div><b>Interim design:</b> O'Brien-Fleming, reviewed efficacy + futility + safety <span class="tag v">verified</span> <span class="cite"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">[design]</a></span></div>
       <div><b>Enrollment:</b> first patient Feb 2021; completed Apr 2024; 127 described as enrolled then, 126 later confirmed randomized <span class="tag v">verified</span> <span class="cite"><a href="https://www.globenewswire.com/news-release/2024/04/29/2871255/0/en/SELLAS-Life-Sciences-Announces-Positive-Recommendation-of-Independent-Data-Monitoring-Committee-Following-Completion-of-Enrollment-in-REGAL-Phase-3-Study.html" target="_blank" rel="noopener">[PR]</a></span></div>
-      <div><b>Event timeline:</b> 60 (Jan'25) · 72 (26 Dec'25) · 78 (11 May'26) · “approaching” 80 (11 Aug'26) · no official 80th-event announcement found through 18 Sep'26 <span class="tag v">primary + public status</span> <span class="cite"><a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">[May]</a> · <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank" rel="noopener">[Aug]</a></span></div>
+      <div><b>Event timeline:</b> 60 (Jan'25) · 72 (26 Dec'25) · 78 (11 May'26) · “approaching” 80 (11 Aug'26, historical) · <b>80 announced 28 Oct'26</b> · topline Nov 17, 2026: HR 0.59, p=0.035, mOS 24.0 vs 14.7; CI and KM unpublished <span class="tag v">primary</span> <span class="cite"><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">[Oct 28]</a> · <a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">[May]</a></span></div>
       <div><b>Interim (60 deaths):</b> OBF efficacy boundary NOT crossed → not stopped early ⇒ actual interim HR &gt;≈0.547; futility cleared. "Continue w/o modification" Jan'25 &amp; Aug'25 <span class="tag v">verified</span> <span class="cite"><a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank" rel="noopener">[Jan'25]</a> · <a href="https://ir.sellaslifesciences.com/news/News-Details/2025/SELLAS-Life-Sciences-Announces-Positive-Recommendation-of-Independent-Data-Monitoring-Committee-Following-Interim-Analysis-of-REGAL-Phase-3-Study/default.aspx" target="_blank" rel="noopener">[Aug'25]</a></span></div>
       <div><b>Computed OBF boundaries:</b> interim Z=2.34 → HR≤0.547 to stop early; final Z=2.01 → win needs HR≤0.636 <span class="tag d">derived</span> <span class="cite"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">[design]</a></span></div>
       <div><b>Blinding:</b> open-label at sites; sponsor blinded to aggregate results <span class="tag v">verified</span> <span class="cite"><a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">[NCT]</a></span></div>
@@ -791,7 +820,7 @@
       <div><b>Actual BAT median in-trial:</b> unknown; could exceed historical if enrolled population is healthier <span class="tag u">unknown</span></div>
       <div><b>Real stratified Cox HR &amp; p-value:</b> unknown until 80th event + unblinding <span class="tag u">unknown</span></div>
     </div>
-    <div class="field-note">The bet in one line: the announced event pace (<a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">78 events @ m63</a>) is the <b>only certain constraint</b> — it implies pooled survival above historical CR2 (<a href="https://pubmed.ncbi.nlm.nih.gov/33661271/" target="_blank" rel="noopener">Stahl 2021</a>). A no-effect HR≈1 world can still fit the anchors with a shared ~28% tail, but that requires BAT mOS ~24 m (biologically rejected; see Ridge preset). GPS cure fraction must be <b>swept</b>, not picked arbitrarily. The <b>magnitude (HR) and arm split remain unidentifiable</b> pre-unblind. Win threshold 0.636 is modest (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">design paper</a>).</div>
+    <div class="field-note">The bet in one line: the announced pooled event pace (<a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">78 @ m63</a> → <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">80 @ m68</a>) is the <b>certain timing constraint</b> — it implies pooled survival above historical CR2 (<a href="https://pubmed.ncbi.nlm.nih.gov/33661271/" target="_blank" rel="noopener">Stahl 2021</a>). A no-effect HR≈1 world can still fit the anchors with a shared ~28% tail, but that requires BAT mOS ~24 m (biologically rejected; see Ridge preset). GPS cure fraction must be <b>swept</b>, not picked arbitrarily. The <b>magnitude (HR) and arm split remain unidentifiable</b> until topline (no arm-level HR/Z at the Oct 28 trigger). Win threshold 0.636 is modest (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">design paper</a>).</div>
   </div>
   <div class="card mt-lg">
     <h2>References (sources for every band &amp; fact)</h2>
@@ -1155,7 +1184,7 @@
 
   <div class="tab-inset"><div class="card">
     <h2>Monte Carlo — Valuation</h2>
-    <div class="sub panel-lead">Propagates every input's prior uncertainty (slider = center, 1σ band = spread) through the peak-sales × multiple model. Optional <b>P(GPS)</b> 65% and <b>P(SLS-009)</b> 55% defaults are judgmental valuation priors, not calibrated posterior estimates. Platform value is <em>not</em> risk-adjusted separately—it is already entered as a discounted lump.</div>
+    <div class="sub panel-lead">Propagates judgmental input ranges through the peak-sales × multiple model. Optional <b>P(GPS)</b> 65% and <b>P(SLS-009)</b> 55% defaults are user valuation priors, not clinical-model outputs or calibrated probabilities. This is an assumption sensitivity, not a validated payoff distribution.</div>
     <div class="mc-toolbar">
       <button class="p p-run" id="mcValRun">▶ Run 20k draws</button>
       <label><input type="checkbox" id="v_riskadj" checked> risk-adjust by P(approval)</label>
@@ -1164,7 +1193,7 @@
       <span id="mcValStatus" class="run-status">click to run</span>
     </div>
     <div id="mcValStats" class="stats-line"></div>
-    <div class="hist-hint">Enterprise-value distribution ($B):</div>
+    <div class="hist-hint">Enterprise-value assumption sensitivity ($B) — not a validated payoff distribution, DCF, or price target:</div>
     <div id="mcValHist"></div>
     <p class="cw-note callout-note">P(GPS) and P(SLS-009) are <b>judgmental user priors</b> for valuation—not company forecasts, external-model syntheses, or Tab 1 clinical P(win). Confirmatory evidence remains incomplete, especially for single-arm SLS-009. Risk-adjusted EV = Σ(peak × P(approval)) × multiple + platform. <span class="tag m">model</span></p>
   </div></div>
@@ -1181,7 +1210,7 @@
           <tr><td>WT1 expression</td><td>Over-expressed in AML, MDS, ovarian, mesothelioma, 20+ solid/heme tumors</td><td><a href="https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf" target="_blank" rel="noopener">SELLAS Feb 2026 deck</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/19723653/" target="_blank" rel="noopener">Cheever 2009</a></td></tr>
           <tr><td>GPS mechanism</td><td>25 WT1 epitopes; CD4/CD8 responses across HLA types; monotherapy or + I/O</td><td><a href="https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf" target="_blank" rel="noopener">Corp deck</a></td></tr>
           <tr><td>IP / manufacturing</td><td>Composition-of-matter patent to ≥2033; 3PL manufacturing in place post-interim</td><td><a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank" rel="noopener">Q1 2026 PR</a> · corp deck</td></tr>
-          <tr class="hl"><td>REGAL (lead)</td><td>Phase 3 AML CR2/CRp2 maintenance — 78/80 events (blinded)</td><td><a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a></td></tr>
+          <tr class="hl"><td>REGAL (lead)</td><td>Phase 3 AML CR2/CRp2 maintenance — primary endpoint met Nov 17, 2026: HR 0.59, p=0.035, mOS 24.0 vs 14.7 mo. CI and KM unpublished.</td><td><a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a></td></tr>
           <tr><td>CR1 expansion</td><td>Phase 2 CR1 data (~47% 3-yr plateau); potential label expansion if REGAL wins</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">Design paper</a></td></tr>
           <tr><td>2nd/3rd-line ovarian</td><td>Completed Ph2 + pembrolizumab / nivolumab</td><td><a href="https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf" target="_blank" rel="noopener">Corp deck</a></td></tr>
           <tr><td>Mesothelioma / solid tumors</td><td>Early-stage / completed studies; platform optionality</td><td><a href="https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf" target="_blank" rel="noopener">Corp deck</a></td></tr>
@@ -1626,7 +1655,7 @@
           <h3><span class="stats-pill stats-pill-regal">REGAL application</span> What continuation at 60 does and does not prove</h3>
           <p>REGAL had an interim at 60 events and continued. Under the public design framing, that makes extreme early-win stories less likely, because a very large early separation might have crossed the OBF efficacy boundary.</p>
           <p>But continuation does not prove final failure, final success, or a particular HR. It only adds a constraint to the space of compatible worlds.</p>
-          <p>The app's binding-interim toggle soft-conditions Monte Carlo on continuation. That changes posterior weight and conditional power; it does not reveal the hidden IDMC data.</p>
+          <p>The app's binding-interim toggle soft-conditions Monte Carlo on continuation. That changes model weight and conditional power; it does not reveal the hidden IDMC data.</p>
         </article>
       </div>
       <div class="stats-figure">
@@ -1661,11 +1690,11 @@
           <h3><span class="stats-pill">Math lesson</span> Drawing many possible worlds</h3>
           <p>Monte Carlo means repeatedly sampling uncertain inputs, calculating outputs, and studying the distribution. It turns "what if this assumption is wrong?" into a visible range.</p>
           <p class="stats-formula"><code>weight(draw) higher if draw fits observed anchors</code></p>
-          <p>Likelihood weighting does not make a draw true. It gives more influence to simulated worlds whose event increments look more like the public data.</p>
+          <p>Only timing-nuisance draws receive anchor weights. Efficacy-family weights remain independently configured because blinded pooled counts cannot identify an arm contrast.</p>
         </article>
         <article class="stats-card stats-application">
           <h3><span class="stats-pill stats-pill-regal">REGAL application</span> Sensitivity analysis, not prophecy</h3>
-          <p><b>Forward MC:</b> draw medians, shape, plateau, delay, censoring, and enrollment assumptions first; then ask which draws fit public anchors and win.</p>
+          <p><b>Central MC:</b> draw pooled timing nuisance parameters and weight them by the fixed-126 multinomial anchor likelihood; separately draw five efficacy families, then score exactly 80 deaths.</p>
           <p><b>Inverse MC:</b> start from anchors and a structural assumption such as GPS cure fraction; solve for compatible hidden medians and HRs.</p>
           <p>Both are useful stress tests. Neither sees arm-level events, future adjudication, true censoring, protocol deviations, or regulatory interpretation.</p>
         </article>
@@ -2221,9 +2250,9 @@
         </div>
       </div>
 
-      <p class="bio-honesty"><b>Bottom line — what is and isn't established:</b> The <em>biology</em> of both targets (WT1 as an antigen; CDK9→MCL-1/MYC) is well established. The <em>drug mechanisms</em> (GPS priming WT1-specific T cells; SLS-009 collapsing MCL-1 to overcome venetoclax resistance) are sound mechanistic rationales with supporting data. What remains <b>unproven</b>: GPS's survival benefit (REGAL blinded, final at 80 events), SLS-009's efficacy versus a randomized control (single-arm), and any GPS + SLS-009 combination (does not exist in the clinic). <span class="bio-status bio-status-established">Established biology</span> <span class="bio-status bio-status-rationale">Mechanistic rationale</span> <span class="bio-status bio-status-unproven">REGAL hypothesis / Phase 3 unproven</span> <span class="bio-status bio-status-untested">Not directly tested for GPS</span></p>
+      <p class="bio-honesty"><b>Bottom line — what is and isn't established:</b> The <em>biology</em> of both targets (WT1 as an antigen; CDK9→MCL-1/MYC) is well established. The <em>drug mechanisms</em> (GPS priming WT1-specific T cells; SLS-009 collapsing MCL-1 to overcome venetoclax resistance) are sound mechanistic rationales with supporting data. REGAL has now reported a primary overall-survival benefit in CR2/CRp2 maintenance (HR 0.59, p=0.035, median 24.0 vs 14.7 months). The Kaplan–Meier curve, 95% CI, and secondary endpoints are still unpublished, and the result does not by itself establish CR1 or other WT1 uses. SLS-009 remains single-arm, and no trial combines GPS with SLS-009. <span class="bio-status bio-status-established">Established biology</span> <span class="bio-status bio-status-rationale">Mechanistic rationale</span> <span class="bio-status bio-status-unproven">Primary OS reported; full dataset unpublished</span> <span class="bio-status bio-status-untested">Not directly tested for GPS</span></p>
       <ul class="bio-sources">
-        <li>REGAL Phase 3 (GPS, CR2 maintenance): <a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a> · design: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">PMC11760237</a></li>
+        <li>REGAL Phase 3 (GPS, CR2 maintenance): <a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a> · design: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank" rel="noopener">PMC11760237</a> · 80th event: <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">Oct 28, 2026 PR</a></li>
         <li>SLS-009 (r/r AML + AZA/VEN; frontline planned): <a href="https://clinicaltrials.gov/study/NCT04588922" target="_blank" rel="noopener">NCT04588922</a></li>
         <li>SELLAS pipeline / two-asset platform: <a href="https://sellaslifesciences.com/science/" target="_blank" rel="noopener">sellaslifesciences.com/science</a></li>
       </ul>
@@ -2231,6 +2260,57 @@
 
   </div>
 </div><!-- /tab-biology -->
+
+<div id="tab-failure" class="tabpage" hidden>
+  <div class="tab-intro-bar">
+    <details class="howworks howworks-inline" open>
+      <summary>How this works</summary>
+      <div class="howworks-body">
+        <p><span class="tag f">Fact</span> On <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank" rel="noopener">Oct 28, 2026</a> SELLAS announced the pre-specified 80th death. On Nov 17, 2026 the primary analysis was reported at HR 0.59 and two-sided p=0.035. This tab keeps the pre-readout question: which assumption sets would have missed the <b>unweighted Cox / unweighted log-rank (Pike) score</b> at exactly 80 deaths. It is not Fleming–Harrington weighted and not ELN-stratified. REGAL does not stratify by ELN.</p>
+        <p>Each card is a live engine evaluation, not a hardcoded golden. Click a scenario or use previous/next. “Event-trajectory fit” is the honesty check: do that scenario’s <em>efficacy curves</em> still reproduce 60/72/78/80? The separate timing-nuisance model is invariant to GPS vs BAT by construction.</p>
+      </div>
+    </details>
+    <span class="tab-intro-sep" aria-hidden="true">|</span>
+    <a class="methodlink" href="#gps" onclick="document.querySelector('.tabbtn[data-tab=gps]').click();return false;">Back to REGAL / GPS</a>
+  </div>
+  <div class="failure-case" id="failureCaseApp">
+    <p class="fail-lead">This walkthrough is the pre-readout map of worlds that could have missed the modeled Z boundary. On Nov 17, 2026 SELLAS reported HR 0.59 and two-sided p=0.035 at the pre-specified 80 deaths, so those worlds are historical sensitivities. The cards still show which assumptions would have missed. They are not a description of the announced result.</p>
+    <div class="fail-bag" id="failureBagStrip" aria-label="Best Available Guess reference">
+      <div><span>BAG exact-80 HR</span><b id="failBagHr">—</b></div>
+      <div><span>BAG exact-80 Z</span><b id="failBagZ">—</b></div>
+      <div><span>BAG efficacy-curve fit</span><b id="failBagFit">—</b></div>
+      <div><span>Test</span><b>Unweighted Cox</b></div>
+    </div>
+    <div class="fail-walk">
+      <div>
+        <div class="fail-chip-col" id="failureChips" role="tablist" aria-label="Failure scenarios"></div>
+      </div>
+      <div class="fail-detail">
+        <div class="fail-nav">
+          <button type="button" id="failurePrev">← Previous</button>
+          <div id="failureStepLabel">1 / 8</div>
+          <button type="button" id="failureNext">Next →</button>
+        </div>
+        <div id="failureLive"></div>
+        <div class="fail-status" id="failureStatusVocab"></div>
+      </div>
+    </div>
+  </div>
+</div><!-- /tab-failure -->
+
+<div id="tab-km" class="tabpage" hidden>
+  <div class="tab-intro-bar">
+    <details class="howworks howworks-inline" open>
+      <summary>How this works</summary>
+      <div class="howworks-body">
+        <p><span class="tag f">Fact</span> The Nov 17, 2026 topline locked three primary numbers: hazard ratio <b>0.59</b>, two-sided <b>p=0.035</b>, and median overall survival <b>24.0 months on GPS versus 14.7 months on best available treatment</b>, at 80 deaths among 126 randomized patients. <a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Announces-Positive-Pivotal-Phase-3-REGAL-Trial-Data-Showing-Immunotherapeutic-Cancer-Vaccine-Galinpepimut-S-GPS-Demonstrated-a-Statistically-Significant-and-Clinically-Meaningful-Improvement-in-Overall-Survival-in-Patients-with-A/default.aspx" target="_blank" rel="noopener">SELLAS topline</a></p>
+        <p><span class="tag m">Model</span> The 95% interval on this tab is reconstructed from those two printed numbers under a same-test Wald assumption. The curves are families that can pass through the published medians, or through the ends of that interval. They are not the trial’s Kaplan–Meier plot and they are not Greenwood confidence bands.</p>
+        <p><span class="tag f">Fact</span> The Nov 14, 2022 SAP change cut the final analysis from 105 deaths to 80 and the interim from 80 to 60, after a pooled blinded review, and raised enrollment from 116 toward 125–140. The Nov 17 result is that amended final analysis. <a href="https://www.globenewswire.com/news-release/2022/11/14/2554907/0/en/sellas-life-sciences-announces-update-on-phase-3-regal-clinical-trial-evaluating-lead-asset-galinpepimut-s-in-acute-myeloid-leukemia.html" target="_blank" rel="noopener">Nov 14, 2022 update</a></p>
+      </div>
+    </details>
+  </div>
+  <div class="facts" id="kmApp"></div>
+</div><!-- /tab-km -->
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

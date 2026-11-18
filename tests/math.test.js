@@ -175,10 +175,10 @@ test("CW forward preset HR < 0.636", () => {
   assert.ok(hazardRatio(T2, cwPreset) < 0.636);
 });
 
-test("CURRENT_EVENT_ANCHOR count is 78 @ m63", () => {
-  assert.equal(CURRENT_EVENT_ANCHOR.count, 78);
-  assert.equal(CURRENT_EVENT_ANCHOR.month, 63);
-  assert.equal(CURRENT_EVENT_ANCHOR.date, "2026-05-11");
+test("CURRENT_EVENT_ANCHOR count is 80 @ m68 (Oct 28 2026)", () => {
+  assert.equal(CURRENT_EVENT_ANCHOR.count, 80);
+  assert.equal(CURRENT_EVENT_ANCHOR.month, 68);
+  assert.equal(CURRENT_EVENT_ANCHOR.date, "2026-10-28");
 });
 
 test("anchored events @ m63 equals confirmed 78", () => {
@@ -238,8 +238,8 @@ test("bear preset fits anchors and HR near threshold", () => {
   assert.ok(hr >= 0.52 && hr < 0.636);
 });
 
-test("header best-est defaults: recalibrated ELN marginal GPS readout HR ~0.504", () => {
-  assert.ok(Math.abs(computeFrozenBestEst().gpsHr - 0.503593) < 0.002);
+test("header best-est shows the independent durable point sensitivity", () => {
+  assert.ok(Math.abs(computeFrozenBestEst().gpsHr - 0.746035) < 0.002);
 });
 
 test("fmtCalMonth and monthToDate agree", () => {

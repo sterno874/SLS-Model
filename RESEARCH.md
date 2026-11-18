@@ -1,6 +1,6 @@
 # SELLAS Life Sciences ($SLS) — Due Diligence Memo
 
-**As of:** 18 Sep 2026
+**As of:** 18 Nov 2026 (topline locked 17 Nov 2026; capital figures below remain the Q2 2026 10-Q unless noted)
 **Ticker:** **SLS** — SELLAS Life Sciences Group, Inc. (NASDAQ)  
 **CIK:** [0001390478](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001390478)  
 **Disclaimer:** Educational research for the SLS-Model app. Not investment, legal, or medical advice. Every material claim below is tagged **verified** / **partial** / **community** / **rejected** and linked where possible.
@@ -11,11 +11,13 @@
 
 SELLAS is a clinical-stage oncology company with two lead programs: **GPS (galinpepimut-S)**, a WT1-targeting immunotherapy in pivotal Phase 3 **REGAL** (AML CR2 maintenance), and **SLS-009 (tambiciclib)**, a selective CDK9 inhibitor in Phase 2 for AML (r/r + frontline expansion).
 
-**Bull case (verified elements):** REGAL event pace (60 → 72 → 78 of 80) is slower than design assumptions; the Aug 11 update still said “approaching” 80; IDMC continued at interim; SLS-009 single-arm Ph2 remains favorable against contemporary external controls; $138.3M cash (Jun 2026); WT1 is NCI #1-ranked cancer antigen.
+**Bull case (verified elements):** REGAL event pace (60 → 72 → 78 → 80) was slower than design assumptions, including a long 78→80 wait (May 11 to Oct 28); IDMC continued at interim; SLS-009 single-arm Ph2 remains favorable against contemporary external controls; $138.3M cash (Jun 2026, latest 10-Q); WT1 is NCI #1-ranked cancer antigen.
 
-**Bear case (verified elements):** Arm-level REGAL HR is **non-identifiable** from blinded pooled counts; no 80th-event announcement is a public-status signal, not a disclosed event count; Onureg had modest commercial uptake despite a positive trial; rapid dilution took basic shares to ~201.9M; SLS-009 r/r evidence is single-arm, and Fatima 2026 raises its central historical mOS comparator from ~2.5m to 4.0m.
+**Topline (verified, 17 Nov 2026):** REGAL met its primary endpoint at the pre-specified 80 deaths. HR **0.59**, two-sided **p=0.035**, median OS **24.0 vs 14.7** months. No 95% CI, Kaplan–Meier curve, arm-level death count, or secondary endpoint was in the release ([IR](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Announces-Positive-Pivotal-Phase-3-REGAL-Trial-Data-Showing-Immunotherapeutic-Cancer-Vaccine-Galinpepimut-S-GPS-Demonstrated-a-Statistically-Significant-and-Clinically-Meaningful-Improvement-in-Overall-Survival-in-Patients-with-A/default.aspx)).
 
-**Model framing:** Header strip uses a **biology-first ELN prognostic mixture** (readout marginal-arm HR ~0.50; Z ~3.09) with **live risk-adj equity $/sh** at default P(GPS)≈65% / P(SLS)≈55%. ELN groups construct marginal survival curves; they are not REGAL efficacy-test strata. Not a price target.
+**Bear case (verified elements):** The upper end of a same-test reconstruction of the 95% interval sits near 1, and the curve shape is unpublished. Onureg had modest commercial uptake despite a positive trial; rapid dilution took basic shares to ~201.9M; SLS-009 r/r evidence is single-arm, and Fatima 2026 raises its central historical mOS comparator from ~2.5m to 4.0m. The Oct 29 Monte Carlo below is a pre-readout sensitivity, not a forecast of the result that has now been reported.
+
+**Model framing:** The header HR is the locked topline **0.59**. The biology-first ELN mixture below is the pre-readout sensitivity (durable-family point HR ~0.746; Z ~1.31). Five-family average (default seed, 350 draws, 29 Oct 2026): **P(significant) ~22.2%**, **P(failure) ~77.8%**, HR median **0.771** [0.610, 0.999], **T80 pinned at month 68** (Oct 28 announcement). ELN groups construct marginal survival curves; they are not REGAL efficacy-test strata. Not a price target. The older ~0.50 / Z ~3.09 readout was a pre-v5 calendar-time score, not the current exact-80 unweighted Cox.
 
 ---
 
@@ -42,7 +44,11 @@ SELLAS is a clinical-stage oncology company with two lead programs: **GPS (galin
 - **Institutional ownership:** Vanguard reported 9,666,278 beneficially owned **warrants** (5.19%) and State Street reported 12,996,558 shares (7%), each as of Jun 30. These are ownership disclosures, not new issuance ([Vanguard 13G](https://www.sec.gov/Archives/edgar/data/1390478/000210011926001315/0002100119-26-001315.txt); [State Street 13G](https://www.sec.gov/Archives/edgar/data/1390478/000009375126000539/primary_doc.xml)).
 - **SLS-009 registry:** Jul 29 version 15 changed a contact number only; Sep 3 version 16 expanded locations 26→32 and recruiting sites 10→12 without changing design, enrollment target, endpoints, dose or completion dates ([CT.gov history](https://clinicaltrials.gov/api/int/studies/NCT04588922/history); [version 16](https://clinicaltrials.gov/api/int/studies/NCT04588922/history/16)). This supports enrollment capacity, not efficacy.
 - **PDAC posters:** three preclinical SLS-009 abstracts were accepted for AACR Pancreatic Cancer; no numerical efficacy data were disclosed by the cutoff, and proceedings were scheduled for Sep 25 ([SELLAS announcement](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-to-Present-Preclinical-Data-on-SLS009-in-Pancreatic-Ductal-Adenocarcinoma-at-the-2026-AACR-Conference-on-Pancreatic-Cancer/default.aspx); [AACR schedule](https://www.aacr.org/meeting/aacr-conference-on-pancreatic-cancer/abstracts/)). Track as exploratory optionality only.
-- **Registry negatives:** REGAL had no in-window ClinicalTrials.gov revision ([history](https://clinicaltrials.gov/api/int/studies/NCT04229979/history)); site/contact changes and CTIS estimates do not alter the confirmed 126-randomized/event anchors.
+- **Registry:** REGAL remains ACTIVE_NOT_RECRUITING with **127 enrolled / 126 randomized** and poor-vs-other cytogenetic stratification ([NCT04229979](https://clinicaltrials.gov/study/NCT04229979), checked Oct 29 2026). No arm-level results are posted.
+- **80th event (Oct 28, 2026):** SELLAS announced the pre-specified 80th death, triggering database lock, unblinding, and SAP primary-endpoint analysis. Preliminary topline OS results are guided this quarter. No HR, Z, p-value, or arm split was disclosed ([IR PR](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx); [GlobeNewswire](https://www.globenewswire.com/news-release/2026/10/28/3390187/0/en/sellas-life-sciences-reaches-80th-event-in-phase-3-regal-trial-of-galinpepimut-s-gps-in-acute-myeloid-leukemia.html)).
+- **Ownership:** BlackRock reported 15,872,685 shares (7.9%) as of Sep 30, 2026 (13G/A filed Oct 27). This is an ownership disclosure, not new issuance.
+- **SLS-009 PDAC:** Sep 25 AACR posters reported preclinical organoid activity (17.9% apoptosis vs 2.8% daraxonrasib in a MYC-amplified resistant model; combination 36.5% apoptosis / 30.6% necrosis). Exploratory optionality only — not AML efficacy ([IR](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Presents-Preclinical-Data-Demonstrating-SLS009-Activity-in-Pancreatic-Cancer-Models-at-the-2026-AACR-Conference-on-Pancreatic-Cancer/default.aspx)).
+- **No Q3 2026 10-Q** as of Oct 29; cash/share counts remain the Q2 2026 figures.
 
 ---
 
@@ -52,10 +58,11 @@ SELLAS is a clinical-stage oncology company with two lead programs: **GPS (galin
 |------|--------|-----|
 | Trial | REGAL — GPS vs BAT in AML CR2, transplant-ineligible | verified |
 | NCT | [NCT04229979](https://clinicaltrials.gov/study/NCT04229979) | verified |
+| 2022 SAP change | Blinded pooled review, Nov 14, 2022: enrollment 116 → 125–140, interim 80 → 60 deaths, final 105 → 80 deaths, design HR 0.636 (12.6 vs 8.0 mo), conservative O’Brien–Fleming, FDA notified via IND. Not an unblinded efficacy stop | verified — [Nov 14, 2022 PR](https://www.globenewswire.com/news-release/2022/11/14/2554907/0/en/sellas-life-sciences-announces-update-on-phase-3-regal-clinical-trial-evaluating-lead-asset-galinpepimut-s-in-acute-myeloid-leukemia.html) |
 | Design | Event-driven ITT OS, 126 randomized, 1:1, PH design alternative HR 0.636 at 80 deaths (one-sided α=0.025); primary Cox stratified by CR1 duration, poor-vs-other cytogenetics, CR2/CRp2 and MRD | verified — [Jamy & Cicic, *Future Oncol* 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/) and Aug 2025 company update |
 | Interim | IDMC continued at 60 deaths (Jan 2025); HR ≈0.55 is a model translation of an assumed OBF boundary, not a disclosed result | verified continuation / model interpretation — [interim PR](https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html) |
-| Event anchors | **60** @ ~m46; **72** @ ~m58; **78** @ ~m63 (11 May 2026) | verified — PRs |
-| Final | 80 events — TBD | verified — protocol |
+| Event anchors | **60** @ ~m46; **72** @ ~m58; **78** @ ~m63 (11 May 2026); **80** @ ~m68 (28 Oct 2026 announcement) | verified — PRs |
+| Final | 80 events triggered Oct 28, 2026. Topline Nov 17, 2026: HR 0.59, two-sided p=0.035, mOS 24.0 vs 14.7. CI, KM, and secondaries unpublished | verified primary result / unpublished curve |
 | Modality | WT1 peptide vaccine (MSK license); WT1 = NCI #1 antigen | verified — [Cheever 2009](https://pubmed.ncbi.nlm.nih.gov/19723653/) |
 
 ### Protocol dosing nuance
@@ -69,37 +76,31 @@ CT.gov currently lists GPS dosing "as follows, until disease relapse": injection
 | 60 | ~46 | Jan 2025 interim PR | verified |
 | 72 | ~58 | Dec 2025 PR | verified |
 | 78 | ~63 (11 May 2026) | Q1 2026 PR | verified |
-| Optional 78–79 interpretation | ~66 (11 Aug 2026) | Model assumption from Q2 phrase “approaching” 80; no numeric count/cutoff disclosed | model assumption (default on; toggle available) |
-| No trigger/topline announcement found | ~67.3 (18 Sep 2026) | Official IR/SEC/registry search | partial — announcement status only; reporting can lag |
-| 80 | TBD | protocol | verified |
+| Optional 78–79 interpretation | ~66 (11 Aug 2026) | Historical Q2 phrase “approaching” 80; no numeric count/cutoff disclosed; now superseded by the Oct 28 announcement | historical sensitivity (default off) |
+| 80 | ~68 (28 Oct 2026) | [80th-event PR](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx) | verified — announcement date; exact death date not separately disclosed; no arm-level HR/Z |
 
-**Model implementation caveats:** the engine uses expected balanced allocation **63/arm** for 126 randomized; the actual arm split is withheld. Independent WCLFU is used in expected observed deaths and risk sets; informative/differential loss is not identified. Patients alive and retained at cutoff are administrative censors, not biological losses, and treatment discontinuation/relapse does not end modeled OS follow-up. The transplant sensitivity moves survivors at a stylized month 6; actual post-randomization transplant timing and outcomes are unavailable. Poisson increments approximate a finite 126-participant event process. Because allocations and effects for the actual analysis factors are unavailable, the model uses an **unstratified marginal-arm score**. Poor cytogenetics is not equivalent to ELN adverse, and ELN labels are not score strata. The former unsourced 0.90 efficiency multiplier was removed. T80 is an event-time distribution; database lock and public announcement may occur later.
+**Model implementation caveats:** pooled event timing and arm efficacy are separate. Confirmed 60/72/78 deaths weight timing nuisance assumptions with one fixed-126 multinomial pseudo-likelihood; they do not fit GPS durable benefit or efficacy-family weights. Efficacy is averaged across explicit null/shared-tail, PH, delayed/waning, durable/cure, and leaky/responder families. Every final aggregate score is normalized to exactly 80 deaths. Independent WCLFU, enrollment, arm-specific HCT rates, HCT timing and post-HCT outcomes are propagated as source-aware sensitivities, but REGAL-specific values are not identified. Patients biologically alive, patients without an observed death, administrative censors, and independent-LTFU censors are distinct statuses. ELN builds marginal curves only; poor cytogenetics is not equivalent to ELN adverse, and the unavailable SAP strata are not reconstructed.
 
-### OS follow-up / censoring judgment and central recalibration
+### OS follow-up / censoring judgment
 
 - **REGAL-specific fact:** ClinicalTrials.gov says patients enter long-term recurrence and OS follow-up after treatment. Relapse terminates study treatment, not OS observation. The public 66-treatment-discontinuation count therefore cannot be used as 66 OS losses.
 - **Regulatory frame:** FDA defines AML OS from randomization to death from any cause and censors a living participant at the last documented survival date. FDA's current oncology OS guidance explicitly distinguishes treatment discontinuation from study withdrawal and calls for continued OS follow-up after discontinuation, subsequent therapy and other intercurrent events.
 - **External benchmark:** Parikh et al. (*JNCCN* 2021) found mean withdrawal/consent-loss or LTFU at final analysis of **5.8% experimental** and **8.5% control** among 13 reporting oncology registration trials (ranges **0.7–11.8%** and **1.1–19.2%**). The reporting subset was small and not AML-specific.
 - **Judgment:** Best Available Guess now uses **10% independent common-arm OS WCLFU by month 36**, sampled over **2–15%** with SD 3 percentage points. Ten percent intentionally sits above the balanced benchmark (~7.2%) to hedge REGAL's small, international, open-label setting; it is not selected to maximize PoS. Zero is too confident, while the former 26% implied roughly one quarter independently lost by 36 months without supporting evidence.
-- **Anchor tension and minimum recalibration:** Simply replacing 26% with 10% while freezing the prior ELN curves predicts about **62.6/78.3/82.2** deaths at m46/m58/m63, over the later anchors. Enrollment was not moved because midpoint 28 already reproduces the reported ~105 enrolled by m33. BAT inputs were not lifted because its modeled 3-year survival already presses historical no-HCT evidence. Instead, the central GPS durable allocations were moved within their predeclared ranges from **60/37/0%** to **74/51/0%** (favorable/intermediate/adverse), restoring the intended mix-weighted GPS durable mass from ~33% to **43.5%**. This one-axis recalibration produces **59.79/74.46/78.09** expected deaths and remains compatible with, but does not exactly hit, 60/72/78; the m58 expectation is high and the blinded arm split means the stronger GPS assignment is structural, not identified.
-- **Transplant review:** The central sensitivity is now equal at **12% in both arms**. Later HCT is possible because eligibility excludes only patients with an immediately planned transplant, and ITT OS continues through HCT. The 12% rate and stylized month-6 transition remain assumptions; no REGAL arm-level HCT rate is public.
-
-**Final central outputs (deterministic report, 1,000 draws, seed 85614317):**
-- Point scenario at conditional median T80: **HR 0.503593**, **Z 3.090389**, **T80 m68.032990** (approximately Oct 2026).
-- Modeled interim at m46: **HR 0.589562**, **Z 2.032229**—above the app's ~0.547 translated early-efficacy line and therefore compatible with the verified continuation; it is not the undisclosed interim result.
-- Expected observed deaths: **59.785761 @ m46**, **74.456976 @ m58**, **78.092768 @ m63**, **79.813572 @ m66**. This passes the app's prespecified strict windows but does not force exact anchor equality.
-- Continuation-conditioned uncertainty result: **P(significant) 74.4565%**, **P(failure) 25.5435%**; weighted median HR **0.545905**, 90% model interval **[0.477066, 0.634867]**.
-- At point T80, modeled biological alive is **11.6286 BAT / 30.3518 GPS**; without an observed death is **13.6672 / 31.5108**; independent-LTFU censored is **3.3647 / 4.7411**. Biological alive overlaps follow-up categories and must not be added to them.
-- The conditional T80 distribution is anchored to the disclosed 78-event history; the unanchored smooth point curve has **80.8220 expected observed deaths** at its median T80. That small mismatch is retained rather than forcing the curve through every count.
-- These are model outputs under the declared ELN survival-mixture, WCLFU, enrollment, HCT and interim assumptions—not the unavailable stratified Cox result or observed arm-level counts.
+- **No efficacy recalibration to pooled anchors:** the former 74%/51% favorable/intermediate durable allocation was fitted to restore pooled event compatibility and has been removed. Current efficacy centers are independent sensitivities, while a separate timing nuisance model absorbs what the pooled counts can identify.
+- **Transplant review:** BAT/GPS HCT rates, HCT timing, post-HCT median and post-HCT tail are sampled with correlated source-aware ranges. Later HCT is compatible with ITT OS; pre-HCT deaths remain deaths. REGAL has not disclosed these dimensions.
+- **Final outputs:** generated by `scripts/run_eln_scenarios.js` after the corrected architecture. The report includes overall and per-family P(significant), P(failure), exact score D, HR model intervals, T80 model intervals and timing-anchor validation.
+- **29 Oct 2026 central (default seed 85614317, 350 draws):** P(significant) **22.2%**, P(failure) **77.8%**, family-averaged HR **0.771** (90% [0.610, 0.999]), exact-80 durable-family point HR **0.746** / Z **1.31**, T80 **68 / 68 / 68**. Timing-nuisance expected counts 59.2 / 73.3 / 77.3 / 80.6 at m46 / m58 / m63 / m68. Vs 19 Sep 2026 central (~21.1% / 78.9%, HR 0.780 [0.610, 1.009], T80 median 65.53): pinning T80 to the Oct 28 announcement and scoring the last two deaths over a longer interval moved the average only a few points; efficacy remains non-identifiable.
 
 ### Biology-first vs neutral ridge
 
 | Scenario | Readout HR (model) | Tag |
 |----------|-------------------|-----|
-| Biology-first ELN mixture | ~**0.50** (Z ~3.09) | model — unstratified marginal-arm score |
+| Biology-first ELN mixture (exact-80, durable-family point) | ~**0.746** (Z ~1.31) | model — unstratified exact-80 score |
+| Five-family average (central) | **0.771** (90% [0.610, 0.999]); P(sig) 22.2% | model — equal-weight family average |
+| Named “biology-first ~0.50 / Z ~3.09” slider labels | Historical calendar-time / pre-v5 copy (removed from live UI) | superseded — live exact-80 durable point is ~0.746 / Z ~1.31 |
 | Neutral-anchor ridge fits | ~**0.45–0.64** | model — identifiability ridge |
-| HR≈1 “null effect” ridge | Rejected on biology + event pace | rejected |
+| HR≈1 “null effect” ridge | Compatible with pooled counts; fails as a unique explanation of the slow 78→80 wait | model — see Understanding the failure case |
 
 **Identifiability:** Public data are **pooled** death totals only. Arm-level HR is **non-identified** without the split or strong structural assumptions (**verified** as a statistical fact; any point HR imports priors).
 
@@ -214,6 +215,9 @@ Only public/searchable material is covered; deleted/private comments and private
 - **[Berdel 2026 HAM-VEN](https://doi.org/10.3324/haematol.2026.301102)** and **[Warraich 2026 post-HCT](https://doi.org/10.1002/ajh.70480):** durable survival is heavily transplant-conditioned; retain a separate transplant tail rather than lifting no-HCT BAT.
 - **[Dumas 2026](https://doi.org/10.1111/bjh.70815) (n=317):** modern first-relapse salvage achieved similar CR2 and OS across VEN-AZA/cytarabine strategies, but roughly 55% of CR2 responders received HCT; no direct REGAL BAT-median change.
 - **[Zhao 2026](https://doi.org/10.1016/j.jclinepi.2026.112439)** supports the app’s RMST output because updated oncology HRs were less stable under non-PH. **[Okumura 2026](https://doi.org/10.1093/jjco/hyag133)** supports piecewise/time-varying sensitivity; the existing delayed-effect/Fleming-Harrington controls remain sensitivity analyses rather than a new primary estimand.
+- **[Relapse risk and survival benchmarks for non-transplanted AML in CR1](https://doi.org/10.3324/haematol.2026.300935) (Haematologica 2026):** n=362 de novo AML achieving CR/CRi in 2016–2023 without allo-SCT in first remission (APL/CBF excluded). Median RFS 11 months, median OS **19 months**. This is a **CR1** non-transplant benchmark, not a REGAL CR2 BAT cohort. It is a ceiling/context check: if contemporary CR1 non-transplant OS is ~19 months, a REGAL-like CR2 BAT 3y OS of 28–34% would be an unusually strong selected control, not a default.
+- **[Hashii et al., Blood Advances 2026](https://ashpublications.org/bloodadvances/article/10/16/5531/569156/WT1-peptide-vaccines-of-post-allogeneic-HSCT):** pediatric post-allo-HCT WT1 peptide vaccine Phase 2, n=17, 3-year OS 70.6% (95% CI 43.1–86.6). Immune responders did better. **Not** adult AML CR2, not randomized vs BAT, and not GPS/REGAL. Related WT1-vaccine biology only.
+- **[Therapeutic anti-cancer vaccines in hematological malignancies, eClinicalMedicine 2025](https://doi.org/10.1016/j.eclinm.2025.103378):** systematic review of prospective vaccine trials through May 2025; no reviewed vaccine trial met an OS endpoint. Supports keeping explicit null/shared-tail mass; it is not REGAL-specific evidence.
 
 ---
 
@@ -278,5 +282,11 @@ Only public/searchable material is covered; deleted/private comments and private
 24. [Okumura et al. 2026 — piecewise Bayesian non-PH analysis](https://doi.org/10.1093/jjco/hyag133)
 25. [FDA — Approaches to Assessment of Overall Survival in Oncology Clinical Trials](https://www.fda.gov/media/188274/download)
 26. [Parikh et al. 2021 — withdrawal, LTFU, discontinuation and censoring in oncology trials](https://doi.org/10.6004/jnccn.2021.7015)
+27. [SELLAS 80th-event PR, Oct 28 2026](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx)
+28. [GlobeNewswire 80th-event release](https://www.globenewswire.com/news-release/2026/10/28/3390187/0/en/sellas-life-sciences-reaches-80th-event-in-phase-3-regal-trial-of-galinpepimut-s-gps-in-acute-myeloid-leukemia.html)
+29. [CR1 non-transplant AML benchmarks — Haematologica 2026.300935](https://doi.org/10.3324/haematol.2026.300935)
+30. [Hashii et al. 2026 — pediatric post-HCT WT1 vaccines](https://ashpublications.org/bloodadvances/article/10/16/5531/569156/WT1-peptide-vaccines-of-post-allogeneic-HSCT)
+31. [eClinicalMedicine 2025 — hematologic vaccine systematic review](https://doi.org/10.1016/j.eclinm.2025.103378)
+32. [SELLAS AACR PDAC preclinical posters, Sep 25 2026](https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Presents-Preclinical-Data-Demonstrating-SLS009-Activity-in-Pancreatic-Cancer-Models-at-the-2026-AACR-Conference-on-Pancreatic-Cancer/default.aspx)
 
 Full clickable lists also live in each app tab’s **References** and the **Explain** tab (ELI5 → PhD).

@@ -1,10 +1,11 @@
 import {
-  E1, E2, E3, T4, eventsAt, medianOf, poolS, lpois, statusLogLikelihood,
-  Phi, hazardRatio, analyzeLR, hrGaugeState, t80Analysis, mcPathToT80,
+  E1, E2, E3, T4, eventsAt, timingEventsAt, anchorLogLikelihood, anchorLogLikelihoodThrough, medianOf,
+  Phi, hazardRatio, analyzeLR, analyzeAtEventIndex, hrGaugeState, t80Analysis, mcPathToT80,
   interimContribution, consistent, passesVerdict, sBAT, inverseSolve
 } from "../math/survival.js";
 import { truncatedNormal } from "../math/stats.js";
 import { paramsFromPreset, isPlausible, withElnRuntime, computeValuationMetrics } from "../ui/state.js";
+import { EFFICACY_FAMILIES, REGAL_UNCERTAINTY } from "../data/model-config.js";
 
 function rn() {
   let u = 0, v = 0;
@@ -35,13 +36,21 @@ function runtimeElnInputs(ctr){
     gpsDurFav:(ctr.elnGpsDurable?.fav||0)*100,gpsDurInt:(ctr.elnGpsDurable?.int||0)*100,gpsDurAdv:(ctr.elnGpsDurable?.adv||0)*100,
     gpsNonDurableGain:ctr.gpsNonDurableGain||1,batXtx:(ctr.batXtx||0)*100,gpsXtx:(ctr.gpsXtx||0)*100,
     benefitModel:ctr.benefitModel||"durable"
+    ,txMonth:ctr.txMonth||6,txMedian:ctr.txMedian||16,txCure:(ctr.txCure??.45)*100
   };
 }
 
 function sampledElnInputs(data, ctr, normal = rn, uniform = Math.random) {
   const e = runtimeElnInputs(ctr);
+  const latent={bat:normal(),efficacy:normal(),hct:normal(),postHct:normal()};
   for (const spec of data.elnSpecs || []) {
-    e[spec.field] = truncatedNormal(e[spec.field], spec.sd, spec.min, spec.max, normal, uniform);
+    let group=null;
+    if(/^bat(?:Mos|3)/.test(spec.field))group="bat";
+    else if(/^gpsDur/.test(spec.field))group="efficacy";
+    else if(/^(?:batXtx|gpsXtx)$/.test(spec.field))group="hct";
+    else if(/^(?:txMedian|txCure)$/.test(spec.field))group="postHct";
+    const correlated=group?()=>.65*latent[group]+Math.sqrt(1-.65**2)*normal():normal;
+    e[spec.field] = truncatedNormal(e[spec.field], spec.sd, spec.min, spec.max, correlated, uniform);
   }
   return e;
 }
@@ -49,8 +58,34 @@ function sampledElnInputs(data, ctr, normal = rn, uniform = Math.random) {
 function sampledParams(ctr, specs, data, normal = rn, uniform = Math.random) {
   let p = cloneModelContext(ctr);
   for (const spec of specs || []) p[spec.field] = truncatedNormal(ctr[spec.field], spec.sd, spec.min, spec.max, normal, uniform);
+  for(const field of ["timingMedian","timingShape","timingTail","timingCens","timingMid","timingK"]){
+    const u=REGAL_UNCERTAINTY[field],center=ctr[field]??({timingMedian:15.5,timingShape:.82,timingTail:.16,timingCens:.10,timingMid:28,timingK:.15}[field]);
+    p[field]=truncatedNormal(center,u.sd,u.lo,u.hi,normal,uniform);
+  }
   if (p.modelFamily !== "pooled") p = withElnRuntime(p, sampledElnInputs(data, ctr, normal, uniform));
   return p;
+}
+function familyWeights(data){
+  const supplied=data.familyWeights||{},rows=Object.entries(EFFICACY_FAMILIES).map(([id,f])=>({id,weight:Math.max(0,Number(supplied[id]??f.weight))}));
+  const total=rows.reduce((s,x)=>s+x.weight,0);
+  if(!(total>0))return Object.entries(EFFICACY_FAMILIES).map(([id,f])=>({id,weight:f.weight}));
+  return rows.map(x=>({...x,weight:x.weight/total}));
+}
+function chooseFamily(data,uniform){
+  let u=uniform(),last="null";
+  for(const row of familyWeights(data)){last=row.id;u-=row.weight;if(u<=0)return row.id;}
+  return last;
+}
+function applyFamily(p,id,normal=rn,uniform=Math.random){
+  const f=EFFICACY_FAMILIES[id]||EFFICACY_FAMILIES.null,q={...p,efficacyFamily:id};
+  if(id==="ph"||id==="delayed")q.efficacyHr=truncatedNormal(f.efficacyHr,id==="ph"?.12:.10,.35,1.15,normal,uniform);
+  if(id==="delayed"){
+    q.delay=truncatedNormal(f.delay,1.5,0,8,normal,uniform);
+    q.waningMonth=truncatedNormal(f.waningMonth,5,8,30,normal,uniform);
+    q.waningSpan=truncatedNormal(f.waningSpan,5,8,30,normal,uniform);
+  }
+  if(id==="responder"){q.benefitModel="leaky";q.gpsNonDurableGain=Math.max(1,q.gpsNonDurableGain||f.gpsNonDurableGain);}
+  return q;
 }
 
 function progress(mode, tried, usable, started, force = false) {
@@ -66,20 +101,15 @@ function runForward(data) {
   const { ctr, binding, cutoff, specs, maxDraws, timeLimitMs } = data;
   const acc = [];
   const started = performance.now();
+  const random=seededRandom(data.seed??0x51A5EED),normal=()=>seededNormal(random);
   let tried = 0;
   for (let i = 0; i < maxDraws; i++) {
     if (performance.now() - started > timeLimitMs) break;
     tried++;
-    const p = sampledParams(ctr, specs, data);
+    const p = applyFamily(sampledParams(ctr, specs, data,normal,random),chooseFamily(data,random),normal,random);
     const e58 = eventsAt(58, p, 80);
     const e46 = eventsAt(46, p, 80), e63 = eventsAt(63, p, 80);
-    const pm = medianOf(poolS, p);
-    if (pm !== null && pm < 13.5) {
-      progress("forward", tried, acc.length, started);
-      continue;
-    }
-    const l1 = e46, l2 = Math.max(0, e58 - e46), l3 = Math.max(0, e63 - e58);
-    const logL = lpois(60, l1) + lpois(12, l2) + lpois(6, l3) + statusLogLikelihood(p, 80);
+    const logL = anchorLogLikelihood(p,80);
     const Lev = Math.exp(logL);
     if (!(Lev > 0)) {
       progress("forward", tried, acc.length, started);
@@ -88,16 +118,16 @@ function runForward(data) {
     const thIA = analyzeLR(46, p).z;
     // Twelve bisection steps resolve T80 to <0.02 month while keeping joint
     // ELN draws responsive; the UI's point estimate retains the full iteration count.
-    const { t80, Tan, Dan } = t80Analysis(p, cutoff, 80, Math.random(), 12);
-    const aFin = analyzeLR(Tan, p);
+    const { t80, Tan, Dan } = t80Analysis(p, cutoff, 80, random(), 12);
+    const aFin = analyzeAtEventIndex(t80,p,80);
     if (Number.isNaN(aFin.hr)) {
       progress("forward", tried, acc.length, started);
       continue;
     }
     const { w, pw } = interimContribution(binding, Lev, thIA, aFin.z, Dan, p.zfut);
     acc.push({
-      hr: aFin.hr, w, pw, reached: t80 <= cutoff, fit: consistent(p, 80),
-      fitErr: Math.sqrt(((e46 - E1) ** 2 + (e58 - E2) ** 2 + (e63 - E3) ** 2) / 3)
+      hr: aFin.hr, z:aFin.z,scoreEvents:aFin.events,family:p.efficacyFamily,w, pw, reached: t80 <= cutoff, fit: consistent(p, 80),
+      fitErr: Math.sqrt(((timingEventsAt(46,p,80) - E1) ** 2 + (timingEventsAt(58,p,80) - E2) ** 2 + (timingEventsAt(63,p,80) - E3) ** 2) / 3)
     });
     progress("forward", tried, acc.length, started);
   }
@@ -127,7 +157,7 @@ function runInverse(data) {
     }
     const s = ir.sol;
     const { t80, Tan, Dan } = t80Analysis(s, cutoff, 80, Math.random());
-    const aFin = analyzeLR(Tan, s);
+    const aFin = analyzeAtEventIndex(t80,s,80);
     if (Number.isNaN(aFin.hr)) {
       progress("inverse", tried, acc.length, started);
       continue;
@@ -167,18 +197,14 @@ function quickPwin(ctr, binding, cutoff, nDraws, specs, seed, dataThrough = T4, 
   const random = seededRandom(seed);
   let W = 0, WP = 0;
   for (let i = 0; i < nDraws; i++) {
-    const q = sampledParams(ctr, specs, modelData, () => seededNormal(random), random);
+    const q = applyFamily(sampledParams(ctr, specs, modelData, () => seededNormal(random), random),chooseFamily(modelData,random),()=>seededNormal(random),random);
     const e46 = eventsAt(46, q, 60), e58 = eventsAt(58, q, 60), e63 = eventsAt(63, q, 60);
-    let logL = 0;
-    if (dataThrough >= 46) logL += lpois(60, e46);
-    if (dataThrough >= 58) logL += lpois(12, Math.max(0, e58 - e46));
-    if (dataThrough >= 63) logL += lpois(6, Math.max(0, e63 - e58));
-    if (dataThrough >= T4) logL += statusLogLikelihood(q, 60);
+    const logL = anchorLogLikelihoodThrough(q,dataThrough,60,dataThrough>=T4&&q.assumeStatus);
     const fitWeight = Math.exp(logL);
     if (!(fitWeight > 0)) continue;
     const thIA = analyzeLR(46, q).z;
     const { Tan, Dan } = t80Analysis(q, cutoff, 60, random(), 12);
-    const aFin = analyzeLR(Tan, q);
+    const aFin = analyzeAtEventIndex(Tan,q,80);
     if (Number.isNaN(aFin.hr)) continue;
     const { w, pw } = interimContribution(binding, fitWeight, thIA, aFin.z, Dan, q.zfut);
     W += w;
@@ -211,15 +237,18 @@ function runTornado(data) {
 }
 
 function runT80Paths(data) {
-  const { ctr, draws, bins = 60, iterations = 12, batSd = 0.5, gpscSd = 0.03 } = data;
+  const { ctr, draws, bins = 60, iterations = 12 } = data;
   const times = [];
+  const random=seededRandom(data.seed??0x78080),normal=()=>seededNormal(random);
+  const timingSpecs=(data.specs&&data.specs.length?data.specs:["cens","mid","k","delay"].map(field=>{const u=REGAL_UNCERTAINTY[field];return{field,sd:u.sd,min:u.lo,max:u.hi};}));
   for (let i = 0; i < draws; i++) {
-    const q = sampledParams(ctr, [], data);
-    if(q.modelFamily==="pooled"){
-      q.bat=ctr.bat+rn()*batSd;
-      q.gpsc=Math.max(0,Math.min(0.75,ctr.gpsc+rn()*gpscSd));
-    }
-    times.push(mcPathToT80(q, bins, Math.random(), iterations));
+    const q = sampledParams(ctr, timingSpecs, data,normal,random);
+    // HCT and efficacy-onset uncertainty is not identifiable from pooled counts;
+    // propagate it as a modest source-aware timing sensitivity without allowing
+    // the anchor likelihood to update arm efficacy.
+    const avgHct=((q.batXtx??q.xtx??.12)+(q.gpsXtx??q.xtx??.12))/2;
+    q.timingMedian+=4*(avgHct-.12)+.15*((q.delay??3)-3);
+    times.push(mcPathToT80(q, bins, random(), iterations));
     if ((i + 1) % 100 === 0) postMessage({ type: "pathProgress", completed: i + 1, total: draws });
   }
   times.sort((a, b) => a - b);

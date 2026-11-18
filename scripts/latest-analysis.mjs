@@ -1,7 +1,14 @@
+// Compatibility entry point: the corrected family-averaged report is now the
+// default. Set LEGACY_SINGLE_FAMILY_ANALYSIS=1 only to reproduce the retired
+// single-family sensitivity below.
+if(!process.env.LEGACY_SINGLE_FAMILY_ANALYSIS){
+  await import("./run_eln_scenarios.js");
+  process.exit(0);
+}
 import {
-  T4, E1, E2, E3, ZFINAL, STRATF, ZFUT, Phi, lpois, eventsAt, poolS,
-  medianOf, analyzeLR, t80Analysis, t80Quantile, interimContribution, monthToDate,
-  sBAT, passesVerdict, consistent, statusLogLikelihood
+  T4, E1, E2, E3, ZFINAL, ZFUT, Phi, eventsAt,
+  medianOf, analyzeLR, analyzeAtEventIndex, anchorLogLikelihood, t80Analysis, t80Quantile, interimContribution, monthToDate,
+  sBAT, passesVerdict, consistent
 } from "../js/math/survival.js";
 import { SHARE_P } from "../js/ui/state.js";
 import { truncatedNormal, weightedQuantile } from "../js/math/stats.js";
@@ -17,7 +24,8 @@ function params(q) {
   return {
     bat: q.bat, batc: q.batc / 100, batk: q.batk != null ? q.batk : 1, gpsc: q.gpsc / 100, gpsu: q.gpsu,
     delay: q.delay, xtx: q.xtx / 100, cens: q.cens / 100, mid: q.mid, k: q.k,
-    osmode: "itt", fh: false, assumeStatus: q.assumeStatus !== false, stratF: STRATF, zfut: ZFUT
+    osmode: "itt", fh: false, assumeStatus: q.assumeStatus === true, zfut: ZFUT,
+    timingMedian:15.5,timingShape:.82,timingTail:.16,timingCens:.10,timingMid:28,timingK:.15
   };
 }
 
@@ -42,22 +50,17 @@ function run(name, preset, binding, draws) {
   const center = params(preset);
   const rows = [];
   for (let i = 0; i < draws; i++) {
-    const p = { osmode: "itt", batk: center.batk, fh: false, assumeStatus: center.assumeStatus, stratF: STRATF, zfut: ZFUT };
+    const p = { osmode: "itt", batk: center.batk, fh: false, assumeStatus: center.assumeStatus, zfut: ZFUT,
+      timingMedian:15.5,timingShape:.82,timingTail:.16,timingCens:.10,timingMid:28,timingK:.15 };
     for (const field of fields) p[field] = truncated(field, center[field]);
     const e58 = eventsAt(58, p, 80);
     const e46 = eventsAt(46, p, 80), e63 = eventsAt(63, p, 80);
-    const pooledMedian = medianOf(poolS, p);
-    if (pooledMedian !== null && pooledMedian < 13.5) continue;
-    const logLikelihood =
-      lpois(60, e46) +
-      lpois(12, Math.max(0, e58 - e46)) +
-      lpois(6, Math.max(0, e63 - e58)) +
-      statusLogLikelihood(p, 80);
+    const logLikelihood = anchorLogLikelihood(p,80);
     const likelihood = Math.exp(logLikelihood);
     if (!(likelihood > 0)) continue;
     const interimZ = analyzeLR(46, p).z;
     const { t80, Tan, Dan } = t80Analysis(p, 72, 80, uniform());
-    const final = analyzeLR(Tan, p);
+    const final = analyzeAtEventIndex(Tan,p,80);
     if (!Number.isFinite(final.hr)) continue;
     const { w, pw: pWin } = interimContribution(binding, likelihood, interimZ, final.z, Dan, p.zfut);
     if (w > 0) rows.push({ w, pWin, hr: final.hr, t80, fit: consistent(p, 80), fitErr: Math.sqrt(((e46-E1)**2+(e58-E2)**2+(e63-E3)**2)/3) });
@@ -101,11 +104,11 @@ const vdmPoints = ["vdm", "vdmfit"].map((name) => {
     reportedBat3YearPct: +(100 * sBAT(36, p)).toFixed(1),
     events: [46, 58, 63, T4].map((month) => +eventsAt(month, p, 110).toFixed(1)),
     anchorCompatible: passesVerdict(p),
-    readoutHr: +analyzeLR(analysis.Tan, p).hr.toFixed(3)
+    readoutHr: +analyzeAtEventIndex(analysis.Tan,p,80).hr.toFixed(3)
   };
 });
 console.log(JSON.stringify({
-  asOf: "2026-09-16",
+  asOf: "2026-10-29",
   statusMonth: T4,
   drawsPerScenario: draws,
   bestEventTime: {

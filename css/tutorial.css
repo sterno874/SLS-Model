@@ -1,0 +1,207 @@
+.tutorial-launch {
+  border-color: #b8c9ed;
+  background: var(--surface-accent, #eef3fe);
+  color: var(--accent, #2f6fed);
+  font-weight: 750;
+}
+
+.tutorial-launch:hover,
+.tutorial-launch:focus-visible {
+  border-color: var(--accent, #2f6fed);
+  background: #e5edfb;
+}
+
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: transparent;
+  cursor: default;
+}
+
+.tutorial-spotlight {
+  position: fixed;
+  z-index: 10001;
+  border: 3px solid #f0c14d;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 4px rgba(47, 111, 237, 0.45),
+    0 0 0 9999px rgba(20, 27, 38, 0.62);
+  pointer-events: none;
+  transition: left 180ms ease, top 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.tutorial-popover {
+  position: fixed;
+  z-index: 10002;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line, #dde2e8);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #141b26);
+  box-shadow: 0 16px 40px rgba(20, 27, 38, 0.18);
+}
+
+.tutorial-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tutorial-counter {
+  margin-bottom: 4px;
+  color: var(--accent, #2f6fed);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial-popover h2 {
+  margin: 0;
+  color: var(--ink, #141b26);
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.tutorial-popover p {
+  margin: 12px 0;
+  color: #273244;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tutorial-popover .tutorial-live {
+  padding: 9px 10px;
+  border-left: 4px solid var(--accent, #2f6fed);
+  border-radius: 4px;
+  background: var(--surface-accent, #eef3fe);
+  color: var(--ink, #141b26);
+  font-weight: 650;
+}
+
+.tutorial-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line, #dde2e8);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--muted, #5b6472);
+  font-size: 25px;
+  line-height: 1;
+}
+
+.tutorial-close:hover {
+  border-color: var(--accent, #2f6fed);
+  color: var(--accent, #2f6fed);
+}
+
+.tutorial-footer {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #dde2e8);
+}
+
+.tutorial-restore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #273244;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.tutorial-restore input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent, #2f6fed);
+}
+
+.tutorial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tutorial-actions button {
+  min-height: 40px;
+  padding: 8px 13px;
+}
+
+.tutorial-popover button:focus-visible,
+.tutorial-popover input:focus-visible,
+.tutorial-launch:focus-visible {
+  outline: 3px solid #f0c14d;
+  outline-offset: 2px;
+}
+
+.tutorial-announcement {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10003;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--ink, #141b26);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(20, 27, 38, 0.22);
+}
+
+.tutorial-overlay[hidden],
+.tutorial-spotlight[hidden],
+.tutorial-popover[hidden],
+.tutorial-announcement[hidden] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .tutorial-popover {
+    top: auto !important;
+    right: 8px !important;
+    bottom: 8px;
+    left: 8px !important;
+    width: auto;
+    max-height: min(62vh, 540px);
+    padding: 16px;
+  }
+
+  .tutorial-actions button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-spotlight {
+    transition: none;
+  }
+
+  .tutorial-popover,
+  .tutorial-popover *,
+  .tutorial-announcement {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .tutorial-launch,
+  .tutorial-overlay,
+  .tutorial-spotlight,
+  .tutorial-popover,
+  .tutorial-announcement {
+    display: none !important;
+  }
+}

@@ -122,13 +122,13 @@ test("golden: T80PrPace linear estimate ≈ 64.67 mo", () => {
   assert.ok(Math.abs(T80PrPace() - 64.666667) < 0.01);
 });
 
-test("golden: optional-status-conditioned T80(best) ≈ 67.70 mo", () => {
-  assert.ok(Math.abs(T80(best) - 67.699145) < 0.01);
+test("golden: announced T80(best) is trial month 68 (Oct 28 2026)", () => {
+  assert.equal(T80(best), 68);
 });
 
-test("golden: status-conditioned t80Analysis(best,72) reaches 80", () => {
+test("golden: announced t80Analysis(best,72) is pinned to the 80th-event month", () => {
   const a = t80Analysis(best, 72);
-  assert.ok(Math.abs(a.t80 - 67.699145) < 0.01);
+  assert.equal(a.t80, 68);
   assert.ok(Math.abs(a.Tan - a.t80) < 0.01);
   assert.equal(a.Dan, 80);
 });
@@ -210,8 +210,8 @@ test("golden: hrGaugeState(best,72) field values", () => {
   const gs = hrGaugeState(best, 72);
   assert.ok(Math.abs(gs.hrInterim - 0.299050) < 0.001);
   assert.ok(Math.abs(gs.hrM58 - 0.262507) < 0.001);
-  assert.ok(Math.abs(gs.hrReadout - 0.250674) < 0.001);
-  assert.ok(Math.abs(gs.t80 - 67.699145) < 0.01);
+  assert.ok(Math.abs(gs.hrReadout - 0.249864) < 0.001);
+  assert.equal(gs.t80, 68);
   assert.equal(gs.Dan, 80);
   assert.equal(gs.interimWouldStop, true);
   assert.equal(gs.interimClearsFloor, false);
@@ -244,12 +244,10 @@ test("golden: medianOf(poolS,best) ≈ 24.25 mo", () => {
   assert.ok(Math.abs(medianOf(poolS, best) - 24.252487) < 0.01);
 });
 
-test("passesVerdict rejects low median even if events fit", () => {
+test("passesVerdict does not apply a pooled-median hard floor", () => {
   const fast = mk({ bat: 4, batc: 0, gpsc: 0.42, gpsu: 8, delay: 0 });
-  if (consistent(fast)) {
-    const pm = medianOf(poolS, fast);
-    if (pm !== null && pm <= 13.5) assert.ok(!passesVerdict(fast));
-  }
+  assert.ok(consistent(fast));
+  assert.ok(passesVerdict(fast));
 });
 
 test("isBiologicallyPlausible rejects noeffect ridge BAT mOS ~24m", () => {
@@ -318,10 +316,11 @@ test("eventsAt applies dropout censoring: critique preset", () => {
   assert.ok(eventsAt(58, noDrop) > eventsAt(58, crit) + 3);
 });
 
-test("eventErr penalizes low pooled median (<13.5 mo)", () => {
-  const bestErr = eventErr(best);
+test("eventErr contains only event-fit and optional-status terms", () => {
   const lowMed = mk({ bat: 6, batc: 0, gpsc: 0.42, gpsu: 20, delay: 0 });
-  assert.ok(eventErr(lowMed) > bestErr + 100);
+  const noStatus={...lowMed,assumeStatus:false};
+  const expected=(eventsAt(T1,noStatus)-E1)**2+(eventsAt(T2,noStatus)-E2)**2+(eventsAt(T3,noStatus)-E3)**2;
+  assert.ok(Math.abs(eventErr(noStatus)-expected)<1e-8);
   assert.ok(medianOf(poolS, lowMed) < 13.5);
 });
 
@@ -332,9 +331,7 @@ test("best preset e46 within ±4 of anchor 60", () => {
   assert.ok(e46 !== E1, "model-implied e46 is not forced exactly to PR anchor 60");
 });
 
-test("passesVerdict requires pooled median > 13.5 mo for best preset", () => {
-  const pm = medianOf(poolS, best);
-  assert.ok(pm > 13.5);
+test("passesVerdict requires timing-anchor consistency", () => {
   assert.ok(passesVerdict(best));
 });
 
@@ -351,7 +348,7 @@ test("VDM literal sensitivity reproduces reported BAT median and 3-year OS", () 
   const p = paramsFromPresetQ(P.vdm);
   assert.ok(Math.abs(medianOf(sBAT, p) - 16.8) < 0.05);
   assert.ok(Math.abs(sBAT(36, p) - 0.186) < 0.005);
-  assert.ok(!passesVerdict(p), "literal email/GPS pair should not be mislabeled as event-compatible");
+  assert.ok(passesVerdict(p), "timing compatibility is deliberately independent of this efficacy sensitivity");
 });
 
 test("VDM BAT anchor-fit sensitivity fits events but breaches central BAT cap", () => {

@@ -115,8 +115,8 @@ export const MUTATION_TARGETS = [
     description: "txMix uses xtx*1.1 transplant fraction",
     apply: (s) =>
       s.replace(
-        "(1-p.xtx)*base+p.xtx*atTx*Stx(t-TX_MONTH)",
-        "(1-p.xtx)*base+p.xtx*1.1*atTx*Stx(t-TX_MONTH)"
+        "(1-p.xtx)*base+p.xtx*atTx*Stx(t-tm,p)",
+        "(1-p.xtx)*base+p.xtx*1.1*atTx*Stx(t-tm,p)"
       )
   },
 
@@ -168,10 +168,10 @@ export const MUTATION_TARGETS = [
     apply: (s) => s.replace("Math.abs(e1-E1)>4", "Math.abs(e1-E1)>0")
   },
   {
-    id: "surv-passesVerdict-median",
+    id: "surv-passesVerdict-consistency",
     file: "js/math/survival.js",
-    description: "passesVerdict median check inverted (pm>13.5 → pm<13.5)",
-    apply: (s) => s.replace("return pm===null||pm>13.5;", "return pm===null||pm<13.5;")
+    description: "passesVerdict accepts timing-inconsistent scenarios",
+    apply: (s) => s.replace("return consistent(p,bins);", "return !consistent(p,bins);")
   },
   {
     id: "surv-isBiologicallyPlausible-cap",

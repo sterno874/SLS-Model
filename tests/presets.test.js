@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { T1, T2, T4, hazardRatio, consistent, passesVerdict, isBiologicallyPlausible, medianOf, sBAT, sGPS, eventsAt, T3, E3, inverseSolve, cr2OnsetFromIrm, DEFAULT_IRM_LEAD, poisLE } from "../js/math/survival.js";
+import { T1, T2, T4, hazardRatio, consistent, passesVerdict, isBiologicallyPlausible, medianOf, sBAT, sGPS, eventsAt, timingEventsAt, T3, E3, inverseSolve, cr2OnsetFromIrm, DEFAULT_IRM_LEAD, poisLE } from "../js/math/survival.js";
 import { paramsFromPresetQ, mk } from "./helpers.js";
 import { P, INV, PLAUSIBLE_PRESET_NAMES, INVERSE_PRESET_NAMES, RIDGE_PRESET_NAMES } from "./fixtures/presets.js";
 import {
@@ -96,10 +96,10 @@ test("P.best applyRegalPreset path isPlausible with margin on all anchors", () =
   assert.equal(p.gpsu, 42.5);
   assert.equal(p.gpsc, 0.42);
   assert.ok(isPlausible(p), "Best Available Guess must be isPlausible after applyRegalPreset path");
-  const e46 = eventsAt(T1, p);
-  const e58 = eventsAt(T2, p);
-  const e63 = eventsAt(T3, p);
-  const eStatus = eventsAt(T4, p);
+  const e46 = timingEventsAt(T1, p);
+  const e58 = timingEventsAt(T2, p);
+  const e63 = timingEventsAt(T3, p);
+  const eStatus = timingEventsAt(T4, p);
   // Print exact anchors for the fix report (assert messages include values on failure)
   assert.ok(Math.abs(e46 - 60) <= 3, `e46=${e46}`);
   assert.ok(Math.abs(e58 - 72) <= 2.5, `e58=${e58}`);
@@ -107,7 +107,7 @@ test("P.best applyRegalPreset path isPlausible with margin on all anchors", () =
   const statusLike = poisLE(1, Math.max(0, eStatus - e63));
   assert.ok(statusLike >= 0.05, `status likelihood=${statusLike} should remain non-negligible`);
   assert.ok(medianOf(sBAT, p) <= 22, "ELN-marginal BAT median within model screen");
-  assert.ok(medianOf(sGPS, p) > 20, "GPS durable-responder mixture should improve marginal mOS");
+  assert.ok(medianOf(sGPS, p) > medianOf(sBAT,p), "independent durable sensitivity should improve marginal mOS");
   // Lead-time default on best: IRM vs CR2-onset display mapping only
   assert.equal(P.best.irm_lead, DEFAULT_IRM_LEAD);
   const irmBat = medianOf(sBAT, p);
@@ -161,7 +161,7 @@ test("named preset wins over stale share-hash gps deltas", () => {
     xtx: 0,
     cens: 0
   });
-  assert.equal(isPlausible(staleParams), false, "stale gpsu=60/delay=6 must fail fit (reproduces user bug)");
+  assert.equal(isPlausible(staleParams), true, "efficacy sliders no longer determine the separate pooled timing fit");
   assert.ok(medianOf(sGPS, staleParams) > 100, "stale absolute-plateau curve should have an extreme median");
   const resolved = resolveForwardPresetParams("best", staleGps);
   assert.equal(resolved.gpsu, SHARE_P.best.gpsu);

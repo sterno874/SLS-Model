@@ -5,16 +5,18 @@
 
 A primary-sourced, open-source interactive model of SELLAS's pipeline and valuation — split into HTML, CSS, and ES-module JavaScript for maintainability. Everything is transparent and hackable: **every adjustable input is an undisclosed assumption**, every verified number is locked with its source, and the exact math behind each tab is one click away.
 
-> ⚠️ **Educational / analytical only — not investment, medical, legal, or financial advice.** The trial is blinded; nothing here predicts the outcome. It shows the *space of possibilities* and how sensitive it is to assumptions.
+> ⚠️ **Educational / analytical only — not investment, medical, legal, or financial advice.** The Nov 17, 2026 topline locked the primary hazard ratio at 0.59 (two-sided p=0.035; median OS 24.0 vs 14.7 months). The 95% CI and Kaplan–Meier curves were not released. Sliders on the REGAL tab are the pre-readout sensitivity model.
 
 ## Tabs
 
-1. **REGAL / GPS (Phase 3)** — survival & HR explorer with sensitivity tornado, Bayes-factor panel, interactive IRM table, time-to-80th-event simulator, preset comparison dashboard, milestone backtest, uncertainty bands on KM curves, and shareable scenario URLs. Checked against every announced blinded event count (60/72/78); an optional default-on sensitivity interprets the Aug 11, 2026 phrase “approaching 80” as fewer than 80 events.
+1. **REGAL / GPS (Phase 3)** — pre-readout survival explorer. The primary result is locked on the KM tab: HR 0.59, two-sided p=0.035, median OS 24.0 vs 14.7 months (Nov 17, 2026).
 2. **SLS-009 (Phase 2)** — single-arm-vs-historical model for the CDK9 inhibitor (r/r + frontline AML), with a Monte-Carlo of the r/r effect and a hypothetical frontline Phase-3 power calc.
 3. **Valuation & WT1 platform** — a transparent peak-sales × multiple model with a **survival-driven prevalence pool** (longer survival ⇒ more years on therapy ⇒ bigger pool), risk-adjusted by probability of approval, plus a Monte-Carlo over the enterprise value.
 4. **Explain (ELI5 → PhD)** — the same three models explained at six depths, sources named/linked.
 5. **Statistics** — visual explanations of the survival, event, likelihood, log-rank, and valuation equations.
 6. **Biology** — sourced GPS/WT1 and SLS-009/CDK9 mechanism explainers with evidence-strength labels.
+7. **Understanding the failure case** — historical pre-readout walkthrough of worlds that would have kept the unweighted exact-80 Z below 2.012.
+8. **KM & 95% CI** — curve families that can pass through the published medians, the reconstructed same-test 95% interval, the 2022 blinded SAP change (final deaths 105→80; not an early efficacy stop), and the line between the CR2 primary result and unpublished curve, CR1, and other WT1 uses.
 
 ## Methodology
 
@@ -24,9 +26,11 @@ Click the **📐 Methodology** button on each tab. The statistical toolkit (all 
 - Lan-DeMets O'Brien-Fleming α-spending (1979/1983); group-sequential conditional power with √(t₁/t₂) correlation (Jennison & Turnbull 2000; Proschan & Hunsberger 1995)
 - RMST (Uno 2014); Fleming-Harrington weighted log-rank (1991) for late-effect penalty
 - Mixture-cure models (Boag 1949); left-truncation / immortal-time bias (Suissa 2008)
-- Approximate Bayesian Computation likelihood-weighting (Beaumont 2002)
+- Finite-population multinomial pseudo-likelihood weighting for pooled event timing
 
-The event engine uses the expected balanced allocation of 126 randomized participants (63 per arm), a 10% central independent OS WCLFU assumption by month 36 (2–15% sampled), and a stylized equal-arm month-6 transplant-transition sensitivity. Treatment discontinuation and administrative censoring of known-alive patients are not biological loss. ELN prognostic groups construct marginal arm curves but are not efficacy-test strata; poor cytogenetics is not equivalent to ELN adverse. Actual analysis-stratum allocations, arm split, WCLFU, and post-randomization transplant timing are undisclosed.
+The timing engine treats 126 randomized participants as one finite survival process and propagates enrollment, independent OS WCLFU, and timing-shape uncertainty. Efficacy is independently averaged across null/shared-tail, proportional-hazards, delayed/waning, durable/cure, and leaky/responder families. Final aggregate-data scoring is normalized to confirmed event indices and always contains exactly 80 deaths. This is an approximation because patient-level event order and risk sets are unavailable.
+
+HCT rates by arm, HCT timing, post-HCT outcomes, WCLFU, enrollment, actual randomization split, SAP strata, and efficacy-family probabilities are not identifiable from public REGAL data. Their ranges are source-aware assumptions. Biological survival, being without an observed death, administrative censoring, and independent LTFU remain separate quantities.
 
 ## Research memo
 
@@ -47,13 +51,12 @@ Confirmed PR milestones are **locked** where forward projection applies:
 | 60 | ~46 | Jan 2025 interim PR |
 | 72 | ~58 | Dec 2025 PR |
 | 78 | ~63 (11 May 2026) | Q1 2026 PR |
-| Optional <80 interpretation | ~66 (11 Aug 2026) | Model assumption based on Q2 phrase “approaching” 80; no numeric count/cutoff disclosed |
-| Announcement search | ~67.3 (18 Sep 2026) | No official event-80/topline announcement found; not an event-count bound |
-| 80 | TBD | protocol |
+| Historical <80 wording | ~66 (11 Aug 2026) | Default-off superseded sensitivity; Q2 phrase only, no numeric count/cutoff |
+| **80** | **~68 (28 Oct 2026)** | **80th-event trigger. Topline Nov 17, 2026: HR 0.59, p=0.035, mOS 24.0 vs 14.7. CI and KM unpublished.** |
 
-- **Forward projection** (80th-event timing, readout power, MC conditional power): by default, conditionally models 78 or 79 events on Aug 11; the UI toggle provides a confirmed-only sensitivity based on 78 events in May.
-- **Consistency scoring** (`consistent`, `eventErr`, inverse solver, Poisson likelihood): exact milestones use Poisson increments. When the optional Aug interpretation is enabled, it contributes `P(increment ≤ 1)` after 78 @ m63. Later announcement silence is not converted into an event count because lock/review/reporting can lag.
-- **Milestone backtest**: truncated Poisson likelihood through each historical `dataThrough` month — does not re-fit with hindsight.
+- **Forward timing:** T80 is pinned to the Oct 28 announcement (trial month 68). The August “approaching” phrase is a historical sensitivity toggle (default off).
+- **Timing pseudo-likelihood:** one multinomial over deaths by the 60/72/78/80 intervals and survival without observed death, respecting the fixed 126-person population and monotone cumulative deaths. The optional August term is a superseded binomial sensitivity.
+- **Efficacy:** pooled anchors do not update family weights or arm-effect priors. Every path is scored at the exact 80-event information set. That explorer is pre-readout. The reported primary HR is locked at 0.59 on the KM tab; the CI and Kaplan–Meier curve are still unpublished.
 
 Regression checks for anchoring live in `tests/math.test.js` (`T80`, `t80Analysis`, `Tfor`, `eventsAtAnchored`).
 

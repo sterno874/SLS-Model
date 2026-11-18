@@ -15,6 +15,8 @@ import {
 
 export { T1, T2, T3, E1, E2, E3, ZFINAL };
 
+/** Legacy pooled homogeneous helper. Prefer paramsFromPreset(..., REGAL_PRESETS)
+ *  for ELN / Best Available Guess checks. assumeStatus defaults off (product). */
 export function mk(p = {}) {
   return Object.assign(
     {
@@ -30,8 +32,9 @@ export function mk(p = {}) {
       mid: 25,
       k: 0.15,
       fh: false,
-      assumeStatus: true,
-      zfut: ZFUT
+      assumeStatus: false,
+      zfut: ZFUT,
+      modelFamily: "pooled"
     },
     p
   );
@@ -52,8 +55,9 @@ export function paramsFromPresetQ(q) {
     mid: q.mid || 25,
     k: q.k || 0.15,
     fh: false,
-    assumeStatus: true,
-    zfut: ZFUT
+    assumeStatus: false,
+    zfut: ZFUT,
+    modelFamily: q.modelFamily || "pooled"
   };
 }
 

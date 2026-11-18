@@ -8,9 +8,12 @@ import {
   T2,
   T3,
   T4,
+  T5,
   E1,
   E2,
   E3,
+  E4,
+  EVENT80_CONFIRMED,
   THRESH,
   IFLOOR,
   CURRENT_EVENT_ANCHOR,
@@ -39,6 +42,7 @@ import {
   armDeaths,
   armStatus,
   eventsAt,
+  timingEventsAt,
   eventsAtAnchored,
   eventsAtStatusConditioned,
   t80ConditionalCdf,
@@ -50,6 +54,7 @@ import {
   mcPathToT80,
   hazardRatio,
   analyzeLR,
+  analyzeAtEventIndex,
   hrGaugeState,
   condPow,
   interimContribution,
@@ -79,7 +84,9 @@ import {
   FD_SHARES_M,
   formatShareDilutionSubtitle,
   withElnRuntime,
-  normalizeElnMix
+  normalizeElnMix,
+  sliderLockReason,
+  ELN_UNUSED_SLIDER_IDS
 } from './ui/state.js';
 import {
   ASSET_VERSION,
@@ -89,9 +96,12 @@ import {
   VALUATION_PRESETS,
   ELN_PRESETS,
   DEFAULT_ELN,
+  EFFICACY_FAMILIES,
   ELN_UNCERTAINTY,
-  REGAL_UNCERTAINTY
+  REGAL_UNCERTAINTY,
+  TOPLINE
 } from './data/model-config.js';
+import { renderToplinePanel } from './ui/topline-panel.js';
 import {
   DEFAULT_TICKER,
   formatApproxPrice,
@@ -100,6 +110,9 @@ import {
   startLiveQuotePoll
 } from './ui/market-quote.js';
 import { initBioDiagrams } from './ui/bio-diagrams.js';
+import { initTutorial } from './ui/tutorial.js';
+import { initFailureCase } from './ui/failure-case.js';
+import { citationHubHtml, assumptionCiteHtml } from './data/citations.js';
 
 const $ = id => document.getElementById(id);
 function onClick(id, fn){const el=$(id);if(el)el.onclick=fn;}
@@ -122,11 +135,10 @@ function updatePlausibilityUI(p,plausible,approxFit,bioReject){
       w.innerHTML="<b>Strict event-fit diagnostic passes (60/72/78)</b>, but BAT mOS "+(bm===null?">240":bm.toFixed(1))+" m exceeds biological priors (&gt;"+BAT_MED_CAP+" m; above QUAZAR CR1 placebo). HR≈1 null-effect worlds are <b>structurally possible on pooled counts, biologically rejected</b> — not a live clinical scenario.";
     }else if(approxFit){
       w.hidden=false;
-      const pmv=medianOf(poolS,p);
-      w.textContent="Fits the 60/72/78 event anchors, but pooled median OS "+(pmv===null?">240":pmv.toFixed(1))+" m is at/below the announced floor (must be >13.5 m per the Jan 2025 interim). Chart requires the full verdict; adjust sliders or enable auto-fit.";
+      w.textContent="Fits the separate timing anchors but fails a biological sensitivity screen. No pooled-mOS hard floor is applied.";
     }else{
       w.hidden=false;
-      w.textContent="Current parameters miss the strict blinded-event diagnostic (e46/e58/e63). Monte Carlo uses continuous Poisson weights; for the point display, adjust sliders, enable auto-fit, or use anchor-constrained inversion.";
+      w.textContent="Current timing parameters miss the strict blinded-event diagnostic (e46/e58/e63). Monte Carlo uses continuous finite-population pseudo-likelihood weights.";
     }
   }
   const wrap=$("chartWrap"),msg=$("chartStaleMsg"),out=$("outputCard");
@@ -171,7 +183,7 @@ function debounce(fn,ms){
 }
 let updateTimer=null,updateSpinnerTimer=null,pendingDrawRaf=null,pendingDrawP=null,pendingDrawLight=false,lastBandsKey="";
 let sliderDragging=false;
-const tabsRendered={gps:false,sls009:false,value:false,explain:false,statistics:false,biology:false};
+const tabsRendered={gps:false,sls009:false,value:false,explain:false,statistics:false,biology:false,failure:false,km:false};
 const tabsDirty={sls009:true,value:true,explain:true};
 function panelOpen(id){const el=$(id);return!!(el&&el.open);}
 function scheduleDraw(p,light){
@@ -302,13 +314,13 @@ function setRegalMode(mode){
     const m=el.dataset.regalMode;
     el.hidden=!(m==="both"||m===mode);
   });
-  ["bat","batc","gpsu"].forEach(id=>{const e=$(id);if(e){e.disabled=mode==="inverse";const wrap=e.closest(".ctrl");if(wrap)wrap.classList.toggle("disabled",mode==="inverse");}});
-  $("gpscWrap").classList.toggle("disabled",mode==="forward"&&$("autofit").checked);
+  // Slider enablement is owned by updateModelFamilyUI so inverse/ELN/autofit
+  // locks cannot overwrite each other.
   ["batDerivedTag","batcDerivedTag","gpsuDerivedTag"].forEach(id=>{const e=$(id);if(e)e.hidden=mode!=="inverse";});
   $("mcPanelTitle").textContent=mode==="inverse"?"Monte Carlo — implied HR distribution (anchor-constrained inversion)":"Monte Carlo — final-HR distribution";
   $("mcPanelHint").innerHTML=mode==="inverse"
-    ?'<b>Inverse posterior:</b> sweep the absolute GPS plateau and BAT 3-year cap, re-solve hidden medians, then weight fit continuously. Binding mode also weights P(continue); informational mode applies no selection. Parameter quantiles are weighted. <span class="cite">CW framing: <a href="https://www.reddit.com/r/sellaslifesciences/comments/1tnh66g/why_the_randomization_window_leads_to_an/" target="_blank" rel="noopener">IRM post</a></span>'
-    :'Samples truncated-normal priors and <b>weights continuously by Poisson event-increment likelihood</b> at 60/72/78. The optional Aug interpretation adds P(≤1 subsequent event); it is not an official numeric fact. T80 is sampled per draw. Binding mode weights P(continue) and uses conditional power; informational mode applies neither continuation nor futility selection. Win uses modeled log-rank Z, with HR 0.636 retained only as the PH design reference. <span class="tag m">Model output</span>';
+    ?'<b>Inverse sensitivity:</b> sweep the absolute GPS plateau and BAT 3-year cap, re-solve hidden medians, then weight fit continuously. This legacy single-family inversion is not the central family-averaged PoS. <span class="cite">CW framing: <a href="https://www.reddit.com/r/sellaslifesciences/comments/1tnh66g/why_the_randomization_window_leads_to_an/" target="_blank" rel="noopener">IRM post</a></span>'
+    :'Samples timing nuisance assumptions, weights them by a fixed-126 multinomial pseudo-likelihood at confirmed 60/72/78 anchors, and independently averages five efficacy families. The optional Aug interpretation is separate and default-off. Every final score has exactly 80 events. <span class="tag m">Model sensitivity</span>';
   refreshRegalPresetHighlight();
   update();
 }
@@ -316,7 +328,7 @@ onClick("modeForward",()=>setRegalMode("forward"));
 onClick("modeInverse",()=>setRegalMode("inverse"));
 
 // ---------- slider config ----------
-const DATA_WHY="GREEN = values that pass strict diagnostics around announced pooled events 60/72/78. When enabled, the explicit Aug sensitivity also favors worlds with fewer than 80 events at m66; SELLAS disclosed only the word “approaching,” not a count or cutoff. Monte Carlo uses continuous likelihood weights rather than this strict window.";
+const DATA_WHY="GREEN = values that pass strict diagnostics around announced pooled events 60/72/78/80. The historical Aug “approaching” sensitivity (default off) separately favors worlds with fewer than 80 events at m66 when enabled; it is superseded by the Oct 28 80 @ m68 announcement. Monte Carlo uses continuous likelihood weights rather than this strict window.";
 const CFG=[
  {id:"bat", field:"bat", min:6,max:20,step:0.1,sc:1,   sig:{b3:[6,16],b2:[7,14],b1:[8.5,12.5],mu:10.5}, imp:[15,20],
    why:"PRIOR (blue): median of the non-tail BAT component — a FROM-RANDOMIZATION quantity. REGAL design assumes 8.0m [1]; ven-era CR2/R-R salvage ~8–12m by mutation [10]; Kurosawa CR2 transplant-INELIGIBLE supports the low end [9]. NOTE: the ≤6-mo CR2→randomization window + &gt;6-mo life-expectancy entry criterion positively select the cohort, lifting this ~1–3mo above from-CR2 literature (left-truncation / lead-time) — this shifts the ABSOLUTE median, NOT the HR. 1σ 8.5–12.5m, 3σ to 16m.",
@@ -485,7 +497,7 @@ function getCurrentPwin(){
   lastPointPwin=pw;
   return{pw:pw,src:'T80-integrated point P(win) from current sliders (cutoff m'+cutoff+')'};
 }
-function integratedPointPwin(p,binding,cutoff,n){n=n||9;const thIA=analyzeLR(46,p).z;let total=0;for(let i=0;i<n;i++){const{Tan,Dan}=t80Analysis(p,cutoff,80,(i+0.5)/n),th=analyzeLR(Tan,p).z;total+=interimContribution(binding,1,thIA,th,Dan,p.zfut).pw;}return total/n;}
+function integratedPointPwin(p,binding,cutoff,n){n=n||9;const thIA=analyzeLR(46,p).z;let total=0;for(let i=0;i<n;i++){const{Tan,Dan}=t80Analysis(p,cutoff,80,(i+0.5)/n),th=analyzeAtEventIndex(Tan,p,80).z;total+=interimContribution(binding,1,thIA,th,Dan,p.zfut).pw;}return total/n;}
 const PWIN_VALUATION_CONFIRM_MSG=
   "Tab 1 P(win) measures statistical significance at the REGAL readout — not FDA approval probability.\n\n" +
   "P(GPS) in Valuation is a separate user prior for risk-adjusting peak sales. Copy anyway?";
@@ -527,8 +539,16 @@ function updateReadoutTracker(){
   updateReadoutVisibility();
   if(activeTab!=='gps'||embedMode)return; // skip the expensive path MC when the readout panel is hidden
   const p=readParams(),t80=T80(p);
-  if($("reDate"))$("reDate").textContent=fmtCalMonth(t80);
+  if($("reDate"))$("reDate").textContent=EVENT80_CONFIRMED?"Nov 17, 2026":fmtCalMonth(t80);
   if($("reEvents"))$("reEvents").textContent=CURRENT_EVENT_ANCHOR.count+'/80';
+  if(EVENT80_CONFIRMED){
+    if($("reCI"))$("reCI").textContent="Topline HR "+TOPLINE.hr.toFixed(2)+" · two-sided p="+TOPLINE.pTwoSided.toFixed(3)+" · mOS "+TOPLINE.mosGps.toFixed(1)+" vs "+TOPLINE.mosBat.toFixed(1)+" mo";
+    const paceEl=$("rePace");
+    if(paceEl)paceEl.hidden=true;
+    const link=$("reAnchorLink");
+    if(link){link.href=TOPLINE.src;link.textContent="Nov 17, 2026 topline";}
+    return;
+  }
   if($("reCI"))$("reCI").textContent="90% event-time interval: computing in background…";
   const worker=createCalculationWorker();
   readoutWorker=worker;
@@ -556,8 +576,9 @@ function gpsParamsFromShareState(s){
   const g=s.gps;
   return withElnRuntime({osmode:'itt',bat:g.bat,batc:g.batc/100,batk:g.batk||1,gpsc:g.gpsc/100,gpsu:g.gpsu,
     delay:g.delay,xtx:g.xtx/100,cens:g.cens/100,mid:g.mid,k:g.k,fh:!!g.fhTest,
-    assumeStatus:g.assumeStatus!==false,zfut:g.zfut!=null?g.zfut:ZFUT,binding:!!g.mcFloor,
-    modelFamily:g.modelFamily||"pooled"},g);
+    assumeStatus:g.assumeStatus===true,zfut:g.zfut!=null?g.zfut:ZFUT,binding:!!g.mcFloor,
+    modelFamily:g.modelFamily||"pooled",efficacyFamily:g.efficacyFamily||"durable",
+    timingMedian:g.timingMedian,timingShape:g.timingShape,timingTail:g.timingTail,timingCens:g.timingCens,timingMid:g.timingMid,timingK:g.timingK},g);
 }
 function paramsFromShareHash(hash){
   if(!hash||!hash.trim())return null;
@@ -626,7 +647,7 @@ function updateEventSensitivity(){
   const adj=Object.assign({},p,{gpsc:Math.min(0.75,p.gpsc*slowFactor),batc:Math.max(0,p.batc*(2-slowFactor))});
   const adjHr=hazardRatio(T2,adj);
   const t80=T80(p),tPace=T80PrPace();
-  const aAt80=analyzeLR(m80,p),thIA=analyzeLR(46,p).z;
+  const aAt80=analyzeAtEventIndex(m80,p,80),thIA=analyzeLR(46,p).z;
   const pwAt80=binding?condPow(thIA,aAt80.z,80,p.zfut).cp:Phi(aAt80.z-ZFINAL);
   $("evSensOut").innerHTML="Computing P(win) scenarios in background…";
   const worker=createCalculationWorker();
@@ -712,7 +733,12 @@ function mcEnvelope(p,nDraws){
     for(const f of MCFIELDS) q[f]=sampleField(f,ctr[f],0.5,normal,random);
     if(ctr.modelFamily!=="pooled"){
       const e=readElnInputs();
-      for(const [field,u] of Object.entries(ELN_UNCERTAINTY))e[field]=truncatedNormal(e[field],u.sd*.5,u.lo,u.hi,normal,random);
+      const latent={bat:normal(),efficacy:normal(),hct:normal(),postHct:normal()};
+      for(const [field,u] of Object.entries(ELN_UNCERTAINTY)){
+        let group=null;if(/^bat(?:Mos|3)/.test(field))group="bat";else if(/^gpsDur/.test(field))group="efficacy";else if(/^(?:batXtx|gpsXtx)$/.test(field))group="hct";else if(/^(?:txMedian|txCure)$/.test(field))group="postHct";
+        const correlated=group?()=>.65*latent[group]+Math.sqrt(1-.65**2)*normal():normal;
+        e[field]=truncatedNormal(e[field],u.sd*.5,u.lo,u.hi,correlated,random);
+      }
       q=withElnRuntime(q,e);
     }
     for(let j=0;j<pts.length;j++){const t=pts[j].t;pts[j].bat.push(sBAT(t,q));pts[j].gps.push(sGPS(t,q));pts[j].pool.push(poolS(t,q));}
@@ -771,21 +797,53 @@ function readElnInputs(){return{
   bat3Fav:+$("bat3Fav").value,bat3Int:+$("bat3Int").value,bat3Adv:+$("bat3Adv").value,
   gpsDurFav:+$("gpsDurFav").value,gpsDurInt:+$("gpsDurInt").value,gpsDurAdv:+$("gpsDurAdv").value,
   gpsNonDurableGain:+$("gpsNonDurableGain").value,batXtx:+$("batXtx").value,gpsXtx:+$("gpsXtx").value,
-  benefitModel:$("benefitModel").value
+  benefitModel:$("benefitModel").value,
+  txMonth:+($("txMonth")?.value||6),txMedian:+($("txMedian")?.value||16),txCure:+($("txCure")?.value||45)
 };}
 function readParams(){
-  const base={bat:+$("bat").value,batc:+$("batc").value/100,batk:+$("batk").value,gpsc:+$("gpsc").value/100,gpsu:+$("gpsu").value,delay:+$("delay").value,xtx:+$("xtx").value/100,cens:+$("cens").value/100,osmode:"itt",mid:+$("mid").value,k:+$("k").value,fh:$("fhTest").checked,assumeStatus:$("assumeStatus").checked,zfut:+$("zfut").value,modelFamily:regalMode==="inverse"?"pooled":$("modelFamily").value};
+  const base={bat:+$("bat").value,batc:+$("batc").value/100,batk:+$("batk").value,gpsc:+$("gpsc").value/100,gpsu:+$("gpsu").value,delay:+$("delay").value,xtx:+$("xtx").value/100,cens:+$("cens").value/100,osmode:"itt",mid:+$("mid").value,k:+$("k").value,fh:$("fhTest").checked,assumeStatus:$("assumeStatus").checked,zfut:+$("zfut").value,modelFamily:regalMode==="inverse"?"pooled":$("modelFamily").value,efficacyFamily:"durable",timingMedian:15.5,timingShape:.82,timingTail:.16,timingCens:.10,timingMid:28,timingK:.15};
   return withElnRuntime(base,readElnInputs());
+}
+function lockWrapFor(id){
+  const el=$(id);if(!el)return null;
+  if(id==="autofit")return $("autofitWrap")||el.closest("label");
+  return el.closest(".ctrl")||el.closest("label");
+}
+function applySliderLock(id,reason){
+  const el=$(id);if(!el)return;
+  el.disabled=!!reason;
+  const wrap=lockWrapFor(id);
+  if(!wrap)return;
+  wrap.classList.toggle("disabled",!!reason);
+  wrap.classList.toggle("legacy-lock",!!reason);
+  let note=wrap.querySelector(":scope > .lock-reason");
+  if(reason){
+    if(!note){note=document.createElement("small");note.className="lock-reason";wrap.appendChild(note);}
+    note.hidden=false;note.textContent=reason;
+  }else if(note){note.hidden=true;note.textContent="";}
 }
 function updateModelFamilyUI(p){
   const eln=p.modelFamily==="eln";
-  ["bat","batc","gpsc","gpsu","xtx"].forEach(id=>{
-    const el=$(id);if(!el)return;
-    el.disabled=eln||regalMode==="inverse";
-    el.closest(".ctrl")?.classList.toggle("disabled",eln||regalMode==="inverse");
-  });
-  for(const id of [...ELN_INPUT_FIELDS,"benefitModel"]){const el=$(id);if(el)el.disabled=!eln;}
+  const ctx={modelFamily:p.modelFamily,regalMode,benefitModel:p.benefitModel||$("benefitModel")?.value,autofit:!!$("autofit")?.checked};
+  const lockIds=[...ELN_UNUSED_SLIDER_IDS,"autofit","gpsNonDurableGain"];
+  for(const id of lockIds)applySliderLock(id,sliderLockReason(id,ctx));
+  for(const id of [...ELN_INPUT_FIELDS,"benefitModel"]){
+    if(id==="gpsNonDurableGain")continue;
+    const el=$(id);if(el)el.disabled=!eln;
+  }
   if($("elnInputs"))$("elnInputs").classList.toggle("is-inactive",!eln);
+  const banner=$("legacyLockBanner");
+  if(banner){
+    if(eln){
+      banner.hidden=false;
+      banner.innerHTML="<b>ELN engine is active.</b> Faded BAT median / plateau, GPS plateau / residual mOS, pooled transplant %, and Weibull-k sliders are legacy pooled knobs and do not enter the score. Use the ELN mix, subgroup mOS / 3-year OS, durable shares, and arm-specific HCT inputs above. Onset delay, WCLFU, enrollment, family weights, HCT timing, and post-HCT survival stay live. The master sweep still writes the faded counterparts so switching to legacy pooled keeps a matching scenario.";
+    }else if(regalMode==="inverse"){
+      banner.hidden=false;
+      banner.innerHTML="<b>Inverse solve is active.</b> BAT median, BAT plateau, and GPS residual mOS are derived (not free inputs). GPS cure, delay, WCLFU, enrollment, and pooled HCT stay live.";
+    }else{
+      banner.hidden=true;banner.textContent="";
+    }
+  }
 }
 
 function update(full){
@@ -800,8 +858,8 @@ function update(full){
       p=readParams();
     }
   } else {
-    const auto=$("autofit").checked;$("gpscWrap").classList.toggle("disabled",auto);
-    if(auto&&!light){const r=autofitCure(p);if(r.sol===null)noSol=r.reason;else{p.gpsc=r.sol;$("gpsc").value=Math.round(r.sol*100);}}
+    const auto=$("autofit").checked;
+    if(auto&&!light&&p.modelFamily!=="eln"){const r=autofitCure(p);if(r.sol===null)noSol=r.reason;else{p.gpsc=r.sol;$("gpsc").value=Math.round(r.sol*100);}}
   }
   $("vBat").textContent=p.bat.toFixed(1)+" m";$("vBatc").textContent=(p.batc*100).toFixed(0)+"% plateau · "+(sBAT(36,p)*100).toFixed(0)+"% 3yr OS";
   updateBatcSigmaBand(p);
@@ -821,7 +879,7 @@ function update(full){
     $("oHRreadoutCtx").textContent="";$("oHRfootnote").textContent="";
     $("verdict").className="verdict v-none";
     $("verdict").textContent="NO SOLUTION: "+noSol+". (Same dead-end the DD hit with a 4-month delay — the assumed shape can't fit the data.)";
-    ["oBatMed","oGpsMed","oPoolMed","oBatCr2","oGpsCr2","oPoolCr2","oBat3","oGps3","oRmst","o80","e1","e2","e3","e4","pm"].forEach(i=>{const el=$(i);if(el)el.textContent="—";});$("oPower").textContent="";
+    ["oBatMed","oGpsMed","oPoolMed","oBatCr2","oGpsCr2","oPoolCr2","oBat3","oGps3","oRmst","o80","e1","e2","e3","e4","e5","pm"].forEach(i=>{const el=$(i);if(el)el.textContent="—";});$("oPower").textContent="";
     $("note").innerHTML=noteText();return;
   }
 
@@ -839,16 +897,23 @@ function update(full){
   const binding=$("mcFloor").checked;
   const gs=hrGaugeState(p,cutoff,light?60:110,light?12:undefined);
   const{t80,Tan,Dan}=gs;
-  const t10=t80Quantile(p,0.1,T4,light?60:110,light?12:undefined),t90=t80Quantile(p,0.9,T4,light?60:110,light?12:undefined),statusMode=p.assumeStatus?'Aug phrase interpreted as &lt;80':'confirmed 78 only';
   updateMasterSweepReadout(p,gs);
-  $("o80").innerHTML=(t80<=84?('~m'+t80.toFixed(1)):'&gt;m84')+' <small>'+monthLabel(t80)+'</small> <span class="tag m" style="font-size:9px;vertical-align:1px">predictive median · 80% interval '+fmtCalRange(t10,t90)+' · '+statusMode+'</span>';
+  if(EVENT80_CONFIRMED){
+    $("o80").innerHTML='m'+T5.toFixed(0)+' <small>'+monthLabel(T5)+'</small> <span class="tag f" style="font-size:9px;vertical-align:1px">announced Oct 28, 2026 · exact death date not separately disclosed</span>';
+  }else{
+    const t10=t80Quantile(p,0.1,T4,light?60:110,light?12:undefined),t90=t80Quantile(p,0.9,T4,light?60:110,light?12:undefined);
+    const statusMode=p.assumeStatus?'historical Aug &lt;80 sensitivity on':'confirmed 78-only mode';
+    $("o80").innerHTML=(t80<=84?('~m'+t80.toFixed(1)):'&gt;m84')+' <small>'+monthLabel(t80)+'</small> <span class="tag m" style="font-size:9px;vertical-align:1px">predictive median · 80% interval '+fmtCalRange(t10,t90)+' · '+statusMode+'</span>';
+  }
   if(!light){
-    const thIA=analyzeLR(46,p).z, th80=analyzeLR(Tan,p).z;
+    const thIA=analyzeLR(46,p).z, aFin=analyzeAtEventIndex(Tan,p,80),th80=aFin.z;
     const pStop=1-Phi(ZEFF-thIA);
     const pWin=integratedPointPwin(p,binding,cutoff);
     lastPointPwin=pWin;
-    const aFin=analyzeLR(Tan,p);
-    $("oPower").innerHTML="<b>Readout power check</b> (cutoff m"+cutoff+"): predictive median path "+(t80<=cutoff?("reaches 80 events ~m"+t80.toFixed(0)):("<b style='color:var(--bad)'>has not reached 80</b> — reads at m"+cutoff+", "+Dan.toFixed(0)+" events"))+" · median-path HR "+aFin.hr.toFixed(2)+" · log-rank Z="+th80.toFixed(2)+" · interim Z="+thIA.toFixed(2)+" (early-efficacy probability "+(100*pStop).toFixed(0)+"%) · <b style='color:"+(pWin>0.5?'var(--good)':'var(--bad)')+"'>T80-integrated P(significant win) = "+(100*pWin).toFixed(0)+"%</b> "+(binding?"<small>(conditioned on continuation)</small>":"<small>(informational IA; no continuation selection)</small>");
+    const t80Label=EVENT80_CONFIRMED
+      ?("announced T80 m"+T5+(t80<=cutoff?" (by selected cutoff)":" (after selected cutoff)"))
+      :("predictive median T80 ~m"+t80.toFixed(0)+(t80<=cutoff?" (by selected cutoff)":" (after selected cutoff)"));
+    $("oPower").innerHTML="<b>Exact-80 score check</b>: "+t80Label+" · score D="+aFin.events.toFixed(0)+" · HR "+aFin.hr.toFixed(2)+" · log-rank Z="+th80.toFixed(2)+" · interim Z="+thIA.toFixed(2)+" (early-efficacy probability "+(100*pStop).toFixed(0)+"%) · <b style='color:"+(pWin>0.5?'var(--good)':'var(--bad)')+"'>T80-integrated point-family P(significant) = "+(100*pWin).toFixed(0)+"%</b> "+(binding?"<small>(conditioned on continuation)</small>":"<small>(informational IA; no continuation selection)</small>");
   }
   if(chartPinMonth!=null)showChartTip(chartPinMonth,p,true);
   if(!light)scheduleReadoutUpdate();
@@ -889,21 +954,27 @@ function update(full){
   }
 
   if(!light){
-  const ev1=eventsAt(T1,p),ev2=eventsAt(T2,p),ev3=eventsAt(T3,p),ev4=eventsAt(T4,p);
+  const ev1=timingEventsAt(T1,p),ev2=timingEventsAt(T2,p),ev3=timingEventsAt(T3,p),ev4=timingEventsAt(T4,p),ev5=timingEventsAt(T5,p);
   const ev4Conditioned=eventsAtStatusConditioned(T4,p);
-  const statusLike=p.assumeStatus?poisLE(1,Math.max(0,ev4-ev3)):1;
+  const statusLike=p.assumeStatus?Math.exp(statusLogLikelihood(p)):1;
   $("e1").textContent=ev1.toFixed(1);$("e2").textContent=ev2.toFixed(1);
   $("e3").innerHTML=ev3.toFixed(1)+' <span class="tag m" style="font-size:9px">model</span> · confirmed <b>78</b>';
-  $("e4").innerHTML=p.assumeStatus?(ev4Conditioned.toFixed(1)+' <span class="tag m" style="font-size:9px">E[count | interpreted &lt;80]</span>'):'<span class="tag m" style="font-size:9px">assumption disabled · raw model '+ev4.toFixed(1)+'</span>';
+  if($("e5"))$("e5").innerHTML=ev5.toFixed(1)+' <span class="tag m" style="font-size:9px">model</span> · announced <b>80</b>';
+  $("e4").innerHTML=p.assumeStatus
+    ?(ev4Conditioned.toFixed(1)+' <span class="tag m" style="font-size:9px">E[count | historical &lt;80]</span>')
+    :'<span class="tag m" style="font-size:9px">historical sensitivity off · raw model '+ev4.toFixed(1)+'</span>';
   const ok1=Math.abs(ev1-E1)<=4,mid1=Math.abs(ev1-E1)<=8;
   const ok2=Math.abs(ev2-E2)<=3,mid2=Math.abs(ev2-E2)<=7;
   const ok3=Math.abs(ev3-E3)<=3,mid3=Math.abs(ev3-E3)<=7;
-  const ok4=statusLike>=0.05,mid4=statusLike>=0.01;
-  badge($("b1"),ok1,mid1);badge($("b2"),ok2,mid2);badge($("b3"),ok3,mid3);badge($("b4"),ok4,mid4);
-  const pmOK=pmv===null||pmv>13.5;$("pm").innerHTML=fmtM(pmv);badge($("bpm"),pmOK,false);
+  const ok5=EVENT80_CONFIRMED?(Math.abs(ev5-E4)<=3):(true),mid5=EVENT80_CONFIRMED?(Math.abs(ev5-E4)<=7):(true);
+  const ok4=!p.assumeStatus||statusLike>=0.05,mid4=!p.assumeStatus||statusLike>=0.01;
+  badge($("b1"),ok1,mid1);badge($("b2"),ok2,mid2);badge($("b3"),ok3,mid3);
+  if($("b5"))badge($("b5"),ok5,mid5);
+  badge($("b4"),ok4,mid4);
+  $("pm").innerHTML=fmtM(pmv);badge($("bpm"),true,false);
   $("fu36").textContent=(enrollCDF(T3-36,p.mid,p.k)*100).toFixed(0)+"%";
 
-  const cons=ok1&&ok2&&ok3&&ok4&&pmOK;
+  const cons=ok1&&ok2&&ok3&&ok5&&ok4;
   const bioOk=isBiologicallyPlausible(p);
   const v=$("verdict");
   // Verdict uses the SAME readout HR (gs.hrForFinal) as the final gauge above, so "clears/misses" never contradicts the gauge.
@@ -911,17 +982,19 @@ function update(full){
   const iaTension=gs.interimWouldStop
     ?" Model-implied interim HR "+hrIA.toFixed(2)+" crosses the app’s PH-translated efficacy line despite the verified continuation; the binding status and actual interim HR are not public."
     :"";
-  const fitLabel=p.assumeStatus?"60/72/78 plus the optional Aug <80 interpretation":"confirmed 60/72/78 only";
-  if(!cons){v.className="verdict v-none";v.textContent="Scenario does NOT adequately match "+fitLabel+". Poisson likelihood weighting in Monte Carlo is continuous; these badges are strict diagnostics, not hard posterior gates.";}
+  const fitLabel=EVENT80_CONFIRMED
+    ?(p.assumeStatus?"announced 60/72/78/80 plus historical Aug <80 sensitivity":"announced 60/72/78/80")
+    :(p.assumeStatus?"60/72/78 plus historical Aug <80 sensitivity":"confirmed 60/72/78 only");
+  if(!cons){v.className="verdict v-none";v.textContent="Scenario does NOT adequately match "+fitLabel+". Timing pseudo-likelihood weighting is continuous; these badges are strict diagnostics, not hard model gates.";}
   else if(!bioOk){v.className="verdict v-ridge";v.textContent="Fits "+fitLabel+", but BAT mOS "+(bm===null?">240":bm.toFixed(1))+" m exceeds biological priors (>"+BAT_MED_CAP+" m). Median-path HR "+vHr.toFixed(2)+" is structurally possible on pooled counts but biologically rejected."+iaTension;}
-  else if(vClears){v.className="verdict v-win";v.textContent="Fits "+fitLabel+"; projected median-path log-rank Z "+gs.zReadout.toFixed(2)+" clears the final Z="+ZFINAL.toFixed(2)+" boundary. HR "+vHr.toFixed(2)+" is descriptive; 0.636 is the proportional-hazards design reference, not the implemented verdict rule."+iaTension;}
-  else{v.className="verdict v-lose";v.textContent="Fits "+fitLabel+" but projected median-path log-rank Z "+gs.zReadout.toFixed(2)+" misses the final Z="+ZFINAL.toFixed(2)+" boundary. HR "+vHr.toFixed(2)+" is descriptive; 0.636 is the proportional-hazards design reference."+iaTension;}
+  else if(vClears){v.className="verdict v-win";v.textContent="Fits "+fitLabel+"; exact-80 log-rank Z "+gs.zReadout.toFixed(2)+" clears the final Z="+ZFINAL.toFixed(2)+" boundary. HR "+vHr.toFixed(2)+" is descriptive; 0.636 is the proportional-hazards design reference, not the implemented verdict rule."+iaTension;}
+  else{v.className="verdict v-lose";v.textContent="Fits "+fitLabel+" but exact-80 log-rank Z "+gs.zReadout.toFixed(2)+" misses the final Z="+ZFINAL.toFixed(2)+" boundary. HR "+vHr.toFixed(2)+" is descriptive; 0.636 is the proportional-hazards design reference."+iaTension;}
   $("note").innerHTML=noteText();
   }
 }
 
 function noteText(){
-  return "<b>How to read this:</b> green strips show strict point-scenario fit diagnostics around 60/72/78; Monte Carlo uses an approximate Poisson event likelihood. Blue strips are assumption ranges unless explicitly sourced as reported confidence intervals. Expected allocation is 63/arm (126 randomized); the actual split and ELN mix are undisclosed. The optional Aug bound is an interpretation, not a count. HR and Z come from pooled marginal-arm risk sets; actual REGAL analysis strata cannot be reconstructed.";
+  return "<b>How to read this:</b> green strips are point-scenario diagnostics. The central Monte Carlo uses a separate finite-population timing likelihood and independent efficacy-family priors. Blue strips are assumption ranges unless explicitly sourced as reported confidence intervals. The actual arm split, ELN mix, HCT process, WCLFU and SAP strata are undisclosed. The Aug “approaching” toggle is a historical wording sensitivity (default off), superseded by the Oct 28 80th-event announcement.";
   /*
   return "Reading the strips: the <b>green lower strip</b> is the answer to ‘where does the timeline limit this input?’ — it's the set of values for this slider that still fit 60/72/78 events (<a href=\"https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html\" target=\"_blank\" rel=\"noopener\">60</a>, <a href=\"https://www.globenewswire.com/news-release/2025/12/29/3210926/0/en/SELLAS-Life-Sciences-Provides-Update-on-Pivotal-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia-AML.html\" target=\"_blank\" rel=\"noopener\">72</a>, <a href=\"https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html\" target=\"_blank\" rel=\"noopener\">78</a>), holding your other sliders fixed — <b>event fit is mandatory</b>; GPS cure fraction is swept (inverse MC, cw35/cw42/cw50), not a free pick. Move one slider and watch the others' green windows shift: that coupling <em>is</em> the identification problem. The <b>blue upper strip</b> is the prior (1σ/2σ/3σ) from published data. "+
   "What the trajectory pins down: to yield only ~72–78 deaths of 126 by now, pooled survival runs well above historical CR2 (~8–11m, <a href=\"https://pubmed.ncbi.nlm.nih.gov/33661271/\" target=\"_blank\" rel=\"noopener\">Stahl 2021</a>). What it does NOT pin down: a no-effect world can still fit if BOTH arms share a ~28% long-survivor tail — try the ‘Ridge: null effect’ preset (HR≈1.00): it fits the anchors but requires BAT mOS ~24 m, above biological priors (&gt;15 m). That is <b>structurally possible on pooled counts, biologically rejected</b> — not equally plausible with biology-first worlds. The data span runs from HR 1.0 (non-credible null on the ridge) to ~0.15 (big effect); the arm split is unidentifiable (drag BAT with auto-fit on, watch HR swing). "+
@@ -931,7 +1004,7 @@ function noteText(){
   */
 }
 
-// ---------- Monte Carlo (posterior over final HR) ----------
+// ---------- Monte Carlo (pseudo-likelihood-weighted model interval) ----------
 function rn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function mcDrawLimit(defaultN,key){
   const cfg=typeof window!=="undefined"?window.__SLS_MODEL_MC_DRAWS:null;
@@ -943,10 +1016,15 @@ const SD={};CFG.forEach(c=>SD[c.field]=(c.sig.b1[1]-c.sig.b1[0])/2*c.sc);
 function sampleField(f,mu,sdScale,normal,uniform){const c=CFG.find(x=>x.field===f);const scale=sdScale==null?1:sdScale;return truncatedNormal(mu,SD[f]*scale,c.min*c.sc,c.max*c.sc,normal||rn,uniform||Math.random);}
 const MCFIELDS=["bat","batc","gpsc","gpsu","delay","xtx","cens","mid","k"];
 function mcFieldSpecs(){return MCFIELDS.map(field=>{const u=REGAL_UNCERTAINTY[field];return{field,sd:u.sd,min:u.lo,max:u.hi,kind:u.kind,source:u.source};});}
+function familyWeightPayload(){
+  const ids={null:"familyWeightNull",ph:"familyWeightPh",delayed:"familyWeightDelayed",durable:"familyWeightDurable",responder:"familyWeightResponder"},out={};
+  for(const [family,id] of Object.entries(ids))out[family]=Math.max(0,+($(id)?.value??EFFICACY_FAMILIES[family].weight*100));
+  return out;
+}
 function elnMcPayload(){
   const centers=readElnInputs();
   const specs=Object.entries(ELN_UNCERTAINTY).map(([field,u])=>({field,kind:u.kind,sd:u.sd,min:u.lo,max:u.hi,source:u.source}));
-  return{elnCenters:centers,elnSpecs:$("modelFamily").value==="eln"?specs:[]};
+  return{elnCenters:centers,elnSpecs:$("modelFamily").value==="eln"?specs:[],familyWeights:familyWeightPayload(),seed:0x51A5EED};
 }
 let regalMcWorker=null;
 function cancelRegalMC(){
@@ -1000,9 +1078,15 @@ function renderMC(acc,tried){
   function wq(q){let c=0;const t=q*W;for(let i=0;i<n;i++){c+=acc[i].w;if(c>=t)return acc[i].hr;}return acc[n-1].hr;}
   const med=wq(0.5),lo=wq(0.05),hi=wq(0.95);
   lastMcPwin=win;
-  lastMcMeta={binding:$("mcFloor").checked,fh:$("fhTest").checked,cutoff:+$("cutoff").value,modelFamily:$("modelFamily").value,label:"Poisson-weighted 90% model distribution · "+($("modelFamily").value==="eln"?"ELN-built marginal curves":"legacy pooled")+" · unstratified marginal score · "+($("mcFloor").checked?"continuation-conditioned":"informational IA")};
+  lastMcMeta={binding:$("mcFloor").checked,fh:$("fhTest").checked,cutoff:+$("cutoff").value,modelFamily:$("modelFamily").value,label:"Finite-population pseudo-likelihood-weighted 90% model interval · five-family average (includes null prior; not durable-only BAG) · exact-80 score · "+($("mcFloor").checked?"continuation-conditioned":"informational IA")};
   $("mcStatus").textContent=tried.toLocaleString()+" draws · effective N ≈ "+Math.round(ESS).toLocaleString()+" · "+(100*Wreach/W).toFixed(0)+"% reach 80th event by cutoff";
-  $("mcStats").innerHTML="P(significant at 80 deaths) = <span style='color:"+(win>0.5?"var(--good)":"var(--bad)")+"'>"+(100*win).toFixed(0)+"%</span> &nbsp;·&nbsp; median HR "+med.toFixed(2)+" &nbsp;·&nbsp; 90% model interval ["+lo.toFixed(2)+", "+hi.toFixed(2)+"] &nbsp;·&nbsp; P(HR&lt;0.35)="+(100*W35/W).toFixed(1)+"% &nbsp;·&nbsp; strict-fit weight "+(100*Wfit/W).toFixed(0)+"% · weighted anchor RMSE "+(Werr/W).toFixed(1)+" events &nbsp;<span style='color:var(--muted);font-weight:400'>(Poisson-pseudo-likelihood weighted; endpoint reach is reported separately)</span>";
+  const familySlice=id=>{const rows=acc.filter(x=>x.family===id),fw=rows.reduce((s,x)=>s+x.w,0),fp=rows.reduce((s,x)=>s+x.w*x.pw,0);return{fw,pSig:fw?fp/fw:NaN};};
+  const durableSlice=familySlice("durable"),responderSlice=familySlice("responder");
+  const byFamily=Object.keys(EFFICACY_FAMILIES).map(id=>{const sl=familySlice(id);return sl.fw?'<b>'+EFFICACY_FAMILIES[id].label+':</b> P(sig) '+(100*sl.pSig).toFixed(0)+'% / P(fail) '+(100*(1-sl.pSig)).toFixed(0)+'% ('+(100*sl.fw/W).toFixed(0)+'% conditioned mass)':'';}).filter(Boolean).join(' · ');
+  const belief=Number.isFinite(durableSlice.pSig)||Number.isFinite(responderSlice.pSig)
+    ?' The headline mixes five configured priors (default 20% each, including null) — not the durable Best Available Guess.'+(Number.isFinite(durableSlice.pSig)?' If you still believe durable GPS, that slice is '+(100*durableSlice.pSig).toFixed(0)+'%.':'')+(Number.isFinite(responderSlice.pSig)?' Leaky/responder is '+(100*responderSlice.pSig).toFixed(0)+'%.':'')
+    :'';
+  $("mcStats").innerHTML="Five-family-averaged P(significant at exactly 80 deaths) = <span style='color:"+(win>0.5?"var(--good)":"var(--bad)")+"'>"+(100*win).toFixed(0)+"%</span> · P(failure)="+(100*(1-win)).toFixed(0)+"% &nbsp;·&nbsp; median HR "+med.toFixed(2)+" &nbsp;·&nbsp; 90% model interval ["+lo.toFixed(2)+", "+hi.toFixed(2)+"] &nbsp;·&nbsp; exact score D="+Math.round(acc.reduce((s,x)=>s+(x.scoreEvents||80)*x.w,0)/W)+" &nbsp;·&nbsp; strict-fit weight "+(100*Wfit/W).toFixed(0)+"% · timing-anchor RMSE "+(Werr/W).toFixed(1)+" events<br><span style='color:var(--muted);font-weight:400'>"+byFamily+"<br>Finite-population multinomial pseudo-likelihood weights timing nuisance only; efficacy-family probabilities remain configured priors."+belief+" Endpoint reach is separate.</span>";
   // Dynamic lower bound so bullish/cw/high-cure scenarios (HR well below 0.30) still render full bars & on-screen markers.
   const HIST_HI=1.05;
   const loBound=Math.min(0.10,Math.floor(Math.min(lo,acc[0].hr)*20)/20);
@@ -1025,11 +1109,11 @@ function renderMC(acc,tried){
 }
 
 // ---------- presets (every slider set) ----------
-// Best Available Guess: biology-first (42% GPS cure, cw42) → inverseSolve(batcap 14%) → forward verify.
-// gpsu is step-aligned (0.1); default also retains non-negligible likelihood for official <80 @ m66.
+// Best Available Guess: biology-first ELN durable-family point (exact-80 HR ~0.75 / Z ~1.31).
+// gpsu is step-aligned (0.1). Historical Aug <80 @ m66 sensitivity remains available but default-off.
 const P=REGAL_PRESETS;
 const INV=INVERSE_PRESETS;
-const ELN_INPUT_FIELDS=["mixFav","mixInt","mixAdv","batMosFav","batMosInt","batMosAdv","bat3Fav","bat3Int","bat3Adv","gpsDurFav","gpsDurInt","gpsDurAdv","gpsNonDurableGain","batXtx","gpsXtx"];
+const ELN_INPUT_FIELDS=["mixFav","mixInt","mixAdv","batMosFav","batMosInt","batMosAdv","bat3Fav","bat3Int","bat3Adv","gpsDurFav","gpsDurInt","gpsDurAdv","gpsNonDurableGain","batXtx","gpsXtx","txMonth","txMedian","txCure"];
 function writeElnInputs(nameOrValues){
   const e=typeof nameOrValues==="string"?(ELN_PRESETS[nameOrValues]||DEFAULT_ELN):(nameOrValues||DEFAULT_ELN);
   for(const id of ELN_INPUT_FIELDS){
@@ -1051,6 +1135,8 @@ function masterSweepStage(value){
   const hi=MASTER_SWEEP_STOPS.findIndex(point=>point.at>v),a=MASTER_SWEEP_STOPS[hi-1],b=MASTER_SWEEP_STOPS[hi];
   return a.label+" → "+b.label;
 }
+/** Writes every master-sweep axis, including ELN-unused pooled sliders.
+ *  Disabled fields are still updated so switching to legacy pooled keeps a matching counterpart. */
 function writeMasterSweepSliders(q){
   const set=(id,value)=>{
     const el=$(id);if(!el)return;
@@ -1070,14 +1156,14 @@ function updateMasterSweepReadout(p,gs){
   $("masterSweepLabel").textContent=masterSweepActive?masterSweepStage(value):"Custom controls";
   $("masterSweepHr").textContent=Number.isFinite(gs.hrForFinal)?gs.hrForFinal.toFixed(2):"—";
   const hardFit=passesVerdict(p)&&isBiologicallyPlausible(p);
-  $("masterSweepFit").textContent=hardFit?"60/72/78 fit ✓":"constraint edge exceeded";
+  $("masterSweepFit").textContent=hardFit?(EVENT80_CONFIRMED?"60/72/78/80 fit ✓":"60/72/78 fit ✓"):"constraint edge exceeded";
   $("masterSweepFit").className=hardFit?"master-fit-ok":"master-fit-bad";
   const desc=$("masterSweepStateDescription");
   if(desc){
     const family=p.modelFamily==="eln"?"ELN-explicit":"legacy pooled";
     const effect=p.modelFamily==="eln"?(p.benefitModel==="leaky"?"leaky non-durable benefit":"durable responders only"):"homogeneous arm curves";
     const mix=p.modelFamily==="eln"?" · ELN mix "+[p.elnMix.fav,p.elnMix.int,p.elnMix.adv].map(x=>(x*100).toFixed(0)+"%").join(" / "):"";
-    desc.textContent="Current state: "+family+" · "+effect+mix+" · projected final HR "+(Number.isFinite(gs.hrForFinal)?gs.hrForFinal.toFixed(2):"—")+".";
+    desc.textContent="Current state: "+family+" · "+effect+mix+" · exact-80 model HR "+(Number.isFinite(gs.hrForFinal)?gs.hrForFinal.toFixed(2):"—")+".";
   }
 }
 function setMasterSweepActive(active){
@@ -1207,7 +1293,7 @@ function applyInversePreset(name,q){
 document.querySelectorAll("button[data-preset]").forEach(b=>b.onclick=()=>applyRegalPreset(b.dataset.preset));
 document.querySelectorAll("button[data-inv]").forEach(b=>b.onclick=()=>applyInversePreset(b.dataset.inv));
 
-["bat","batc","gpsc","gpsu","delay","xtx","cens","mid","k","cutoff","batk","zfut","fhTest","autofit","batcap","modelFamily","benefitModel",...ELN_INPUT_FIELDS].forEach(id=>{
+["bat","batc","gpsc","gpsu","delay","xtx","cens","mid","k","cutoff","batk","zfut","fhTest","autofit","batcap","modelFamily","benefitModel","familyWeightNull","familyWeightPh","familyWeightDelayed","familyWeightDurable","familyWeightResponder",...ELN_INPUT_FIELDS].forEach(id=>{
   const el=$(id);if(!el)return;
   el.addEventListener("input",()=>{if(MASTER_FIELDS.includes(id)||ELN_INPUT_FIELDS.includes(id)||id==="batk"||id==="autofit"||id==="modelFamily"||id==="benefitModel")setMasterSweepActive(false);syncRegalPresetMarker();scheduleUpdate();});
 });
@@ -1222,14 +1308,14 @@ on("mcNeutral","click",function(){applyRegalPreset("best");$("mcStatus").textCon
 // ================= SHAREABLE URL STATE (#1) =================
 function captureState(){
   if(regalMode==="forward")syncRegalPresetMarker();
-  return{v:3,tab:activeTab,regalMode,activeRegalPreset,activeInvPreset,activeSlsPreset,activeValPreset,
-    gps:{bat:+$("bat").value,batc:+$("batc").value,batk:+$("batk").value,gpsc:+$("gpsc").value,gpsu:+$("gpsu").value,delay:+$("delay").value,xtx:+$("xtx").value,cens:+$("cens").value,mid:+$("mid").value,k:+$("k").value,batcap:+$("batcap").value,autofit:$("autofit").checked,fhTest:$("fhTest").checked,zfut:+$("zfut").value,mcFloor:$("mcFloor").checked,assumeStatus:$("assumeStatus").checked,cutoff:+$("cutoff").value,modelFamily:$("modelFamily").value,...readElnInputs()},
+  return{v:5,tab:activeTab,regalMode,activeRegalPreset,activeInvPreset,activeSlsPreset,activeValPreset,
+    gps:{bat:+$("bat").value,batc:+$("batc").value,batk:+$("batk").value,gpsc:+$("gpsc").value,gpsu:+$("gpsu").value,delay:+$("delay").value,xtx:+$("xtx").value,cens:+$("cens").value,mid:+$("mid").value,k:+$("k").value,batcap:+$("batcap").value,autofit:$("autofit").checked,fhTest:$("fhTest").checked,zfut:+$("zfut").value,mcFloor:$("mcFloor").checked,assumeStatus:$("assumeStatus").checked,cutoff:+$("cutoff").value,modelFamily:$("modelFamily").value,efficacyFamily:"average",timingMedian:15.5,timingShape:.82,timingTail:.16,timingCens:.10,timingMid:28,timingK:.15,...Object.fromEntries(Object.entries({familyWeightNull:"null",familyWeightPh:"ph",familyWeightDelayed:"delayed",familyWeightDurable:"durable",familyWeightResponder:"responder"}).map(([field,family])=>[field,+($(field)?.value??EFFICACY_FAMILIES[family].weight*100)])),...readElnInputs()},
     sls:{sls_os:+$("sls_os").value,sls_bench:+$("sls_bench").value,sls_orr:+$("sls_orr").value,fl_base:+$("fl_base").value,fl_sls:+$("fl_sls").value,tp_base:+$("tp_base").value,tp_sls:+$("tp_sls").value,sls_flev:+$("sls_flev").value},
     val:{v_cr2:+$("v_cr2").value,v_cr1:+$("v_cr1").value,v_gpen:+$("v_gpen").value,v_gprice:+$("v_gprice").value,v_gyears:+$("v_gyears").value,v_flpool:+$("v_flpool").value,v_rrpool:+$("v_rrpool").value,v_spen:+$("v_spen").value,v_sprice:+$("v_sprice").value,v_syears:+$("v_syears").value,v_platform:+$("v_platform").value,v_mult:+$("v_mult").value,v_shares:+$("v_shares").value,v_cash:+$("v_cash").value,v_riskadj:$("v_riskadj").checked,v_pgps:+$("v_pgps").value,v_psls:+$("v_psls").value},
     ui:{showUncertainty,irm_lead:+$("irm_lead").value,bf_e58:+$("bf_e58").value,bf_cure:+$("bf_cure").value,explainLvl:curLvl}};
 }
 function encodeStateToHash(){return buildShareHash(captureState());}
-const GPS_SHARE_KEYS=["bat","batc","batk","gpsc","gpsu","delay","xtx","cens","mid","k","batcap","zfut","cutoff","modelFamily",...ELN_INPUT_FIELDS,"benefitModel"];
+const GPS_SHARE_KEYS=["bat","batc","batk","gpsc","gpsu","delay","xtx","cens","mid","k","batcap","zfut","cutoff","modelFamily","timingMedian","timingShape","timingTail","timingCens","timingMid","timingK","familyWeightNull","familyWeightPh","familyWeightDelayed","familyWeightDurable","familyWeightResponder",...ELN_INPUT_FIELDS,"benefitModel"];
 const SLS_SHARE_KEYS=["sls_os","sls_bench","sls_orr","fl_base","fl_sls","tp_base","tp_sls","sls_flev"];
 const VAL_SHARE_KEYS=["v_cr2","v_cr1","v_gpen","v_gprice","v_gyears","v_flpool","v_rrpool","v_spen","v_sprice","v_syears","v_platform","v_mult","v_shares","v_cash","v_pgps","v_psls"];
 function applySliderValues(ids,block){
@@ -1237,7 +1323,7 @@ function applySliderValues(ids,block){
   for(const id of ids){if(block[id]==null)continue;const el=$(id);if(el)el.value=block[id];}
 }
 function applyState(s){
-  if(!s||(s.v!==1&&s.v!==2))return false;
+  if(!s||![1,2,3,4,5].includes(s.v))return false;
   restoringState=true;lastMcPwin=null; // restoring a shared state changes params → invalidate cached MC P(win)
   clearRegalMCOutput("state restored — click Run");
   try{
@@ -1388,7 +1474,7 @@ function tableValue(value,cls){
 function renderModelTables(){
   const p=readParams(),lead=readLeadTime(),cutoff=+$("cutoff").value,binding=$("mcFloor").checked;
   const bm=medianOf(sBAT,p),gm=medianOf(sGPS,p),pmv=medianOf(poolS,p);
-  const {t80,Tan,Dan}=t80Analysis(p,cutoff,110),aFinal=analyzeLR(Tan,p),aInterim=analyzeLR(T1,p);
+  const {t80,Tan,Dan}=t80Analysis(p,cutoff,110),aFinal=analyzeAtEventIndex(Tan,p,80),aInterim=analyzeLR(T1,p);
   const pwinInfo=getCurrentPwin(),pwin=pwinInfo.pw,pfail=1-pwin;
   const batStatus=armStatus(t80,p,sBAT),gpsStatus=armStatus(t80,p,sGPS);
   const e46=eventsAt(T1,p),e58=eventsAt(T2,p),e63=eventsAt(T3,p);
@@ -1420,10 +1506,12 @@ function renderModelTables(){
     ["GPS uncured residual mOS",p.modelFamily==="eln"?(p.benefitModel==="durable"?"Same as ELN BAT baseline":"Risk baseline × "+p.gpsNonDurableGain.toFixed(2)):p.gpsu.toFixed(1)+" m","Post-onset declining GPS component."],
     ["GPS overall mOS — from randomization",med(gm),"Median of the full GPS mixture curve; may be not reached when the modeled plateau is large."],
     ["GPS 3-year OS",(100*sGPS(36,p)).toFixed(1)+"%","Full GPS mixture survival at 36 months from randomization."],
-    ["Pooled mOS",med(pmv),"Blinded 50/50 model mixture; public interim disclosure only established >13.5 months."],
+    ["Pooled mOS",med(pmv),"Blinded 50/50 model mixture; descriptive model output, with no public hard-floor anchor."],
     ["Independent OS WCLFU by month 36",(100*p.cens).toFixed(1)+"%","Common-arm non-informative model assumption. Treatment discontinuation, relapse, transplant and administrative censoring are not counted as LTFU."],
     ["Anchor residual RMSE",anchorRmse.toFixed(2)+" events","Root-mean-square miss against public pooled anchors 60/72/78; lower is a closer fit."],
-    ["Projected 80th event","m"+t80.toFixed(1)+" · "+fmtCalMonth(t80),"Conditional predictive median under the selected Aug-status assumption."],
+    [EVENT80_CONFIRMED?"Announced 80th event":"Projected 80th event",
+      "m"+t80.toFixed(1)+" · "+fmtCalMonth(t80),
+      EVENT80_CONFIRMED?"Public timing bound from the Oct 28, 2026 announcement; exact death date not separately disclosed.":"Conditional predictive median; historical Aug-status sensitivity is optional and default-off."],
     ["BAT / GPS biologically alive @ T80",batStatus.alive.toFixed(1)+" / "+gpsStatus.alive.toFixed(1),"Latent survival-curve expectation regardless of whether OS follow-up was retained; not the undisclosed arm split."],
     ["BAT / GPS without observed death @ T80",batStatus.withoutObservedDeath.toFixed(1)+" / "+gpsStatus.withoutObservedDeath.toFixed(1),"Enrollment minus model-observed deaths. This includes both administrative censors still alive and independent LTFU censors."],
     ["BAT / GPS independent-LTFU censored @ T80",batStatus.ltfuCensored.toFixed(1)+" / "+gpsStatus.ltfuCensored.toFixed(1),"Expected WCLFU before an observed death/status cutoff. These patients can be biologically alive or dead, so this row must not be added to biological alive."],
@@ -1447,8 +1535,9 @@ function renderModelTables(){
     {month:T1,public:E1+" announced",note:"Interim timing; model is compared with the 60-death pooled anchor."},
     {month:T2,public:E2+" announced",note:"December 2025 pooled event update."},
     {month:T3,public:E3+" announced",note:"May 2026 confirmed pooled event count."},
-    {month:T4,public:p.assumeStatus?"“Approaching 80” interpreted as <80":"No numeric count used",note:"Optional wording-based sensitivity, not a disclosed event count."},
-    {month:t80,public:"80-event trigger (projected)",note:"Conditional predictive T80; raw curve deaths can differ because the projection is anchored to public counts."}
+    {month:T5,public:E4+" announced",note:"Oct 28, 2026 80th-event PR; public timing bound. Exact death date not separately disclosed; no arm-level HR/Z."},
+    {month:T4,public:p.assumeStatus?"Historical “approaching 80” → <80":"Historical sensitivity off",note:"Superseded Aug 11 Q2 wording sensitivity; not a disclosed event count."},
+    ...(EVENT80_CONFIRMED?[]:[{month:t80,public:"80-event trigger (projected)",note:"Conditional predictive T80; raw curve deaths can differ because the projection is anchored to public counts."}])
   ];
   const eventsBody=$("modelEventsBody");
   if(eventsBody)eventsBody.innerHTML=checkpoints.map(row=>{
@@ -1563,7 +1652,9 @@ function runT80Sim(){
     const times=data.times;
     const qf=q=>times[Math.min(times.length-1,Math.floor(q*times.length))];
     const med=qf(0.5),p90=qf(0.9),p10=qf(0.1);
-    $("t80Stats").innerHTML="Conditional event median <b>m"+med.toFixed(1)+"</b> ("+fmtCalMonth(med)+") · 80% interval <b>"+fmtCalRange(p10,p90)+"</b> · official &lt;80 status through <b>"+CURRENT_EVENT_STATUS.date+"</b>; no announcement found through <b>"+CURRENT_PUBLIC_SEARCH.date+"</b>";
+    $("t80Stats").innerHTML=EVENT80_CONFIRMED
+      ? "80th event <b>announced Oct 28, 2026</b> (trial m"+T5+"). Topline on <b>Nov 17, 2026</b> locked HR "+TOPLINE.hr.toFixed(2)+", two-sided p="+TOPLINE.pTwoSided.toFixed(3)+", median OS "+TOPLINE.mosGps.toFixed(1)+" vs "+TOPLINE.mosBat.toFixed(1)+" months. This timing panel is the historical pooled-count model."
+      : "Conditional event median <b>m"+med.toFixed(1)+"</b> ("+fmtCalMonth(med)+") · 80% interval <b>"+fmtCalRange(p10,p90)+"</b> · official &lt;80 status through <b>"+CURRENT_EVENT_STATUS.date+"</b>; no announcement found through <b>"+CURRENT_PUBLIC_SEARCH.date+"</b>";
     const bins=[];for(let b=Math.floor(T4);b<90;b+=1){let c=0;for(const t of times)if(t>=b&&t<b+1)c++;bins.push([b,100*c/N]);}
     const mx=Math.max(...bins.map(x=>x[1]),1);
     $("t80Hist").innerHTML=bins.map(bp=>'<div title="m'+bp[0]+': '+bp[1].toFixed(1)+'%" style="height:'+(bp[1]/mx*100).toFixed(1)+'%"></div>').join("");
@@ -1628,7 +1719,7 @@ function renderBacktest(){
     const byId=Object.fromEntries(event.data.results.map(r=>[r.id,r.pw]));
     $("backtestCards").innerHTML=MILESTONES.map((m,i)=>{
       const hr=hazardRatio(m.month,p),pw=byId[String(i)];
-      return '<div class="mcard"><div class="mt">'+m.label+' — '+m.events+' @ m'+m.month+'</div><div class="mv">'+(isNaN(hr)?"—":'HR @ m'+m.month+' '+hr.toFixed(2))+'</div><div style="font-size:12px;color:var(--muted)">Pike snapshot — differs from projected readout HR on the gauge</div><div style="font-size:13px">P(win|data then) ≈ <b>'+(isNaN(pw)?"—":(100*pw).toFixed(0)+"%")+'</b> <span class="tag m">approx MC</span></div><div style="font-size:10px;color:var(--muted);margin-top:4px">'+m.src+' · Poisson likelihood truncated to milestones then known · same survival sliders as now (not re-fit)</div></div>';
+      return '<div class="mcard"><div class="mt">'+m.label+' — '+m.events+' @ m'+m.month+'</div><div class="mv">'+(isNaN(hr)?"—":'HR @ m'+m.month+' '+hr.toFixed(2))+'</div><div style="font-size:12px;color:var(--muted)">Pike snapshot — differs from projected readout HR on the gauge</div><div style="font-size:13px">P(significant|inputs then) ≈ <b>'+(isNaN(pw)?"—":(100*pw).toFixed(0)+"%")+'</b> <span class="tag m">model sensitivity</span></div><div style="font-size:10px;color:var(--muted);margin-top:4px">'+m.src+' · finite-population timing pseudo-likelihood truncated to milestones then known · efficacy priors not re-fit</div></div>';
     }).join("");
   };
   worker.onerror=()=>{if(analysisWorkers.backtest===worker){stopAnalysisWorker("backtest");$("backtestCards").innerHTML='<div class="mcard">Backtest calculation failed</div>';}};
@@ -1741,7 +1832,8 @@ function communityDDHtml(){
   '<table class="valtbl"><thead><tr><th>Claim (selected)</th><th>Primary source</th><th>Status</th></tr></thead><tbody>'+
   '<tr><td>80 events trigger final OS analysis</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank">Jamy/Cicic 2025</a></td><td><span class="val-ok">✅</span></td></tr>'+
   '<tr><td>78 events @ 11 May 2026 (blinded)</td><td><a href="https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html" target="_blank">Q1 2026 PR</a></td><td><span class="val-ok">✅</span></td></tr>'+
-  '<tr><td>&lt;80 / “approaching” @ 11 Aug 2026</td><td><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank">Q2 update</a></td><td><span class="val-ok">✅</span></td></tr>'+
+  '<tr><td>80th event announced 28 Oct 2026 (no arm HR/Z)</td><td><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank">80th-event PR</a></td><td><span class="val-ok">✅</span></td></tr>'+
+  '<tr><td>Historical Q2 “approaching” 80 @ 11 Aug 2026 (no count)</td><td><a href="https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reports-Second-Quarter-2026-Financial-Results-and-Provides-Corporate-Update/default.aspx" target="_blank">Q2 update</a></td><td><span class="val-part">⚠️</span> superseded sensitivity</td></tr>'+
   '<tr><td>IDMC continue w/o modification @ 60 events</td><td><a href="https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html" target="_blank">Jan 2025 PR</a></td><td><span class="val-ok">✅</span></td></tr>'+
   '<tr><td>80% GPS immune response (sample)</td><td><a href="https://ir.sellaslifesciences.com/news/News-Details/2025/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia/default.aspx" target="_blank">Jan 2025 IR</a></td><td><span class="val-ok">✅</span></td></tr>'+
   '<tr><td>BAT design mOS 8.0 mo</td><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/" target="_blank">Design paper</a></td><td><span class="val-ok">✅</span></td></tr>'+
@@ -1892,8 +1984,27 @@ function updateNow(forceFull){
 }
 update=updateNow;
 
+function initCitationHub(){
+  const hub=$("citationHubHost");
+  if(hub)hub.innerHTML=citationHubHtml();
+  const elnHost=$("elnCiteHost");
+  if(elnHost){
+    const fields=["mixFav","mixInt","mixAdv","batMosFav","batMosInt","batMosAdv","bat3Fav","bat3Int","bat3Adv","gpsDurFav","gpsDurInt","gpsDurAdv","gpsNonDurableGain","batXtx","gpsXtx","txMonth","txMedian","txCure","cens","familyWeights","sapStrata"];
+    elnHost.innerHTML="<ul class=\"cite-field-list\">"+fields.map(f=>{
+      const html=assumptionCiteHtml(f);
+      return html?`<li><code>${f}</code> — ${html}</li>`:"";
+    }).filter(Boolean).join("")+"</ul>";
+  }
+  const summary=$("elnUncertaintySummary");
+  if(summary && !summary.dataset.citesWired){
+    summary.dataset.citesWired="1";
+    summary.innerHTML=summary.innerHTML+
+      ' <span class="cite">Key priors: <a href="https://haematologica.org/article/view/5781" target="_blank" rel="noopener">Kurosawa 2010</a> · <a href="https://doi.org/10.1182/blood.2022015850" target="_blank" rel="noopener">ELN 2022</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/34030125/" target="_blank" rel="noopener">Parikh 2021 WCLFU</a> · <a href="https://clinicaltrials.gov/study/NCT04229979" target="_blank" rel="noopener">NCT04229979</a>. Expand below for per-field labels.</span>';
+  }
+}
 function initApp(){
   buildBands();
+  initCitationHub();
   initSliderDrag();
   applyEmbedMode();
   initFactsAsOf();
@@ -1933,6 +2044,39 @@ function initApp(){
   ["panelScmp","panelEvtSens"].forEach(id=>{const el=$(id);if(el)el.addEventListener("toggle",()=>{if(el.open&&id==="panelEvtSens")updateEventSensitivity();});});
   updateBestEstStrip();
   initLiveQuote();
+  initTutorial({
+    captureState,
+    restoreState:applyState
+  });
+}
+let failureWalk=null;
+function initFailureWalkthrough(force){
+  if(failureWalk&&!force){
+    const bagHr=$("failBagHr"),evaled=failureWalk.evaluate();
+    if(bagHr&&evaled?.bag){
+      bagHr.textContent=evaled.bag.hr.toFixed(3);
+      if($("failBagZ"))$("failBagZ").textContent=evaled.bag.z.toFixed(2);
+      if($("failBagFit"))$("failBagFit").textContent=evaled.bag.fit.pass?"pass":"fail";
+    }
+    return failureWalk;
+  }
+  failureWalk=initFailureCase({
+    document,
+    onChange(){
+      const evaled=failureWalk?.evaluate();
+      if(!evaled?.bag)return;
+      if($("failBagHr"))$("failBagHr").textContent=evaled.bag.hr.toFixed(3);
+      if($("failBagZ"))$("failBagZ").textContent=evaled.bag.z.toFixed(2);
+      if($("failBagFit"))$("failBagFit").textContent=evaled.bag.fit.pass?"pass":"fail";
+    }
+  });
+  const evaled=failureWalk?.evaluate();
+  if(evaled?.bag){
+    if($("failBagHr"))$("failBagHr").textContent=evaled.bag.hr.toFixed(3);
+    if($("failBagZ"))$("failBagZ").textContent=evaled.bag.z.toFixed(2);
+    if($("failBagFit"))$("failBagFit").textContent=evaled.bag.fit.pass?"pass":"fail";
+  }
+  return failureWalk;
 }
 ["panelModelTables","panelIRM","panelBayes","panelBacktest","panelCommunity","panelSlsCommunity","panelValCommunity"].forEach(id=>{const el=$(id);if(el)el.addEventListener("toggle",()=>{if(el.open){if(id==="panelCommunity")loadCommunityDD();else if(id==="panelSlsCommunity")loadSlsCommunityDD();else if(id==="panelValCommunity")loadValCommunityDD();else refreshOpenPanels();}});});
 requestAnimationFrame(()=>{
@@ -1942,7 +2086,7 @@ requestAnimationFrame(()=>{
 });
 
 // ================= TABS & METHODOLOGY =================
-const TAB_SHORT_LABELS={gps:"REGAL / GPS",sls009:"SLS-009",value:"Valuation",explain:"Explain",statistics:"The Statistics",biology:"Biology"};
+const TAB_SHORT_LABELS={gps:"REGAL / GPS",sls009:"SLS-009",value:"Valuation",explain:"Explain",statistics:"The Statistics",biology:"Biology",failure:"Failure case",km:"KM & 95% CI"};
 function closeMobileNav(){
   const panel=$("mobileNavPanel"),toggle=$("navToggle"),backdrop=$("mobileNavBackdrop");
   if(!panel)return;
@@ -1990,13 +2134,15 @@ function renderTab(t,force){
   if(t==="explain"&&(force||!tabsRendered.explain)){showLevel(curLvl);tabsRendered.explain=true;}
   if(t==="statistics"){tabsRendered.statistics=true;}
   if(t==="biology"){initBioDiagrams();tabsRendered.biology=true;}
+  if(t==="failure"){initFailureWalkthrough(force);tabsRendered.failure=true;}
+  if(t==="km"){renderToplinePanel();tabsRendered.km=true;}
 }
 function switchTab(t){
   activeTab=t;
   document.querySelectorAll(".tabbtn").forEach(x=>{const on=x.dataset.tab===t;x.classList.toggle("active",on);x.setAttribute("aria-selected",on?"true":"false");});
   syncMobileNav(t);
   closeMobileNav();
-  ["gps","sls009","value","explain","statistics","biology"].forEach(id=>{$("tab-"+id).hidden=(id!==t);});
+  ["gps","sls009","value","explain","statistics","biology","failure","km"].forEach(id=>{$("tab-"+id).hidden=(id!==t);});
   updateReadoutVisibility();
   renderTab(t);
   if(!restoringState)updateHashQuiet();
@@ -2044,11 +2190,11 @@ function updateBestEstStrip(){
   }
   const gpsEl=$("beGpsHr");
   if(gpsEl){
-    gpsEl.textContent=isNaN(gpsHr)?"—":gpsHr.toFixed(2);
-    gpsEl.title=neutralRidgeHrNote;
+    gpsEl.textContent=TOPLINE.hr.toFixed(2);
+    gpsEl.title="Nov 17, 2026 topline HR. Pre-readout biology-first model on this page was "+(isNaN(gpsHr)?"unavailable":gpsHr.toFixed(2))+". "+neutralRidgeHrNote;
   }
   const ridgeEl=$("beRidgeNote");
-  if(ridgeEl)ridgeEl.textContent=neutralRidgeHrNote;
+  if(ridgeEl)ridgeEl.textContent="p="+TOPLINE.pTwoSided.toFixed(3)+" · "+TOPLINE.mosGps.toFixed(1)+" vs "+TOPLINE.mosBat.toFixed(1)+" mo";
   const slsEl=$("beSlsHr");
   if(slsEl)slsEl.textContent=slsOsRatio.toFixed(2);
   const buyEl=$("beBuyout");
@@ -2346,7 +2492,7 @@ const EXPL={
  col:"<h3>College level</h3>"+
   "<p><b>REGAL design &amp; estimand.</b> Phase 3, open-label, 1:1 randomized, event-driven OS trial (N=127 actual; ~63/arm), AML CR2/CRp2, transplant-ineligible at entry (<a href='https://clinicaltrials.gov/study/NCT04229979' target='_blank'>NCT04229979</a>). Primary: ITT OS, stratified unweighted Cox/log-rank at 80 deaths; win if HR &lt; 0.636 (one-sided α=0.025). One interim at 60 deaths under Lan-DeMets O'Brien-Fleming α-spending (<a href='https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/' target='_blank'>Jamy &amp; Cicic 2025</a>). BAT options: observation, HMA, venetoclax, LDAC — physician's choice. GPS: up to 15 injections over ~18 months.</p>"+
   "<p><b>Non-identifiability from blinded pooled counts.</b> Public data: N_D(t) at t ∈ {m46, m58, m63, m65} plus interim continuation. N_D = f(½(S_GPS + S_BAT)) — the map (S_GPS, S_BAT) ↦ N_D is many-to-one. Arm-level HR is not identifiable without the split or strong structural assumptions. Ridge pathology: mixture-cure GPS (Boag 1949) vs heterogeneous BAT long-tail (Weibull + plateau) can fit identical pooled event trajectories — Bayes factors collapse toward 1 because the data lack discriminating power along that ridge. Any point HR estimate imports priors; we report an approximate-Bayesian posterior (ABC: Beaumont et al. 2002). Tab 1 offers two directions: <b>direct parameterization</b> (set curves → check events) and <b>anchor-constrained inversion</b> (anchor events + GPS cure fraction → derive implied mOS/HR).</p>"+
-  "<p><b>Monte Carlo / likelihood.</b> Sample survival priors (ELN-built marginal curves; equal-arm ITT transplant sensitivity; independent OS withdrawal/loss-to-follow-up centered at 10% by month 36 with a 2–15% range), simulate enrollment (back-loaded S-curve: 105 pts by Nov 2023, 126 randomized by Apr 2024), and weight each draw by Poisson likelihood on event increments (60, +12, +6, P(Δ≤1 at m66)). Treatment discontinuation and relapse do not cause OS censoring; patients alive and retained at data cutoff are administrative censors, not biological losses. Soft-weight interim continuation: P(continue) = Φ(z_eff − θ_IA) − Φ(z_fut − θ_IA); score win via conditional power with Brownian correlation ρ = √(60/80) (Jennison &amp; Turnbull 2000).</p>"+
+  "<p><b>Monte Carlo / likelihood.</b> Sample survival priors (ELN-built marginal curves; equal-arm ITT transplant sensitivity; independent OS withdrawal/loss-to-follow-up centered at 10% by month 36 with a 2–15% range), simulate enrollment (back-loaded S-curve: 105 pts by Nov 2023, 126 randomized by Apr 2024), and weight each draw by a fixed-126 multinomial on announced event increments (60, +12, +6, +2 @ m68). The historical Aug m66 wording sensitivity is optional and default-off. Treatment discontinuation and relapse do not cause OS censoring; patients alive and retained at data cutoff are administrative censors, not biological losses. Soft-weight interim continuation: P(continue) = Φ(z_eff − θ_IA) − Φ(z_fut − θ_IA); score win via conditional power with Brownian correlation ρ = √(60/80) (Jennison &amp; Turnbull 2000).</p>"+
   "<p><b>Interim inference &amp; power arithmetic.</b> OBF interim Z ≈ 2.34 ⇒ early-stop HR ≲ 0.55; IDMC continued (Jan 2025, <a href='https://www.globenewswire.com/news-release/2025/01/23/3014244/0/en/SELLAS-Life-Sciences-Announces-Positive-Outcome-of-Interim-Analysis-for-its-Pivotal-Phase-3-REGAL-Trial-of-GPS-in-Acute-Myeloid-Leukemia.html' target='_blank'>PR</a>). Schoenfeld: D = (z_α + z_β)² / [r(1−r)(ln HR)²] — 90% power at HR 0.636 needs ~205 events; at 80 events, 0.636 is the ~50%-power MDE, not the design alternative (~HR 0.48 for 90%).</p>"+
   "<p><b>Lead-time / left-truncation sensitivity (display only).</b> REGAL requires CR2→randomization ≤6 mo and &gt;6 mo life expectancy — a positively selected cohort. The model’s primary clock is <b>from randomization</b> (IRM): event anchors, chart, and verdict use that clock only. The CR2→rand lead-time slider (0–6 mo, default 3) maps IRM medians to implied CR2-onset mOS ≈ max(0, IRM − lead) for comparison with Stahl/Kurosawa literature; it does <b>not</b> change eventsAt, passesVerdict, chart fit, or relax IA non-stop (<a href='https://academic.oup.com/aje/article/167/4/492/233064' target='_blank'>Suissa 2008</a>; <a href='https://www.reddit.com/r/sellaslifesciences/comments/1tnh66g/why_the_randomization_window_leads_to_an/' target='_blank' rel='noopener'>CW IRM</a>). Under PH, HR is invariant to a common lead-time shift.</p>"+
   "<p><b>Control-arm priors &amp; tension.</b> Kurosawa (<a href='https://haematologica.org/article/view/5781' target='_blank'>Haematologica 2010</a>): 158 relapsed / no-HCT / survived ≥2 mo (not pure CR2), whole-cohort 3-yr OS 14% — CR2/no-HCT subgroups higher (intermediate ~19%, unfavorable ~35%, favorable ~50–78%). QUAZAR placebo mOS 14.8 mo (<a href='https://www.onuregpro.com/efficacy' target='_blank'>CR1, healthier population</a>) caps implausible BAT medians. Fitting 60/72/78 while respecting no early stop tends to push BAT long-tail fraction upward — tension with biology unless interim was non-binding or enrolled cohort is favorable. Nov 2022 blinded update: pooled mOS ~2× design assumption (<a href='https://www.globenewswire.com/news-release/2022/11/14/2554907/0/en/SELLAS-Life-Sciences-Announces-Update-on-Phase-3-REGAL-Clinical-Trial-Evaluating-Lead-Asset-Galinpepimut-S-in-Acute-Myeloid-Leukemia.html' target='_blank'>PR</a>) — corroborates high pooled survival, not GPS efficacy.</p>"+
@@ -2356,17 +2502,17 @@ const EXPL={
  pro:"<h3>Professional (biotech / buy-side)</h3>"+
   "<p><b>REGAL — trial architecture.</b> Event-driven ITT OS, N=127, 1:1, 80-death final (78 as of 11 May 2026 per <a href='https://www.globenewswire.com/news-release/2026/05/12/3293399/0/en/sellas-life-sciences-reports-first-quarter-2026-financial-results-and-provides-corporate-update.html' target='_blank'>Q1 2026 PR</a>), one IA at 60 deaths under Lan-DeMets OBF (<a href='https://pmc.ncbi.nlm.nih.gov/articles/PMC11760237/' target='_blank'>Jamy &amp; Cicic 2025</a>: <i>'A Lan-DeMets alpha spending function of O'Brien-Fleming type will be used…'</i>). Primary: stratified unweighted Cox/log-rank, α=0.025 one-sided, HR&lt;0.636 to win (final Z≈2.01). Schoenfeld check: 0.636 is ~50%-power MDE at 80 events; ~90%-power alternative ≈ HR 0.48. Open-label BAT (observation/HMA/Ven/LDAC) — physician's choice confounds cross-arm BAT homogeneity but is ITT-consistent.</p>"+
   "<p><b>Why posterior, not point estimate.</b> 60/72/78 are blinded pooled events ⇒ arm split non-identifiable. <b>Best Available Guess ★</b> is a biology-first ELN prognostic mixture recalibrated after replacing an unsupported 26% independent OS-loss assumption with 10% by month 36 (sampled 2–15%). ELN labels construct the survival curves but are not REGAL analysis strata; poor cytogenetics is not equivalent to ELN adverse. The posterior samples displayed survival, WCLFU and enrollment assumptions, weights the announced event increments, and applies continuation conditioning. Significance uses an unstratified marginal-arm log-rank U/√V with optional FH(0,1) late-effect weighting because actual joint analysis-stratum data are unavailable.</p>"+
-  "<p><b>Posterior &amp; sensitivity.</b> The versioned 1,000-draw central report (seed 85614317) gives continuation-conditioned P(significant)=74.46%, P(failure)=25.54%, and weighted median HR 0.546 with 90% model interval [0.477, 0.635]. These are conditional on the declared priors and Poisson event likelihood—not a frequentist CI or approval probability. Independent pooled-survival corroboration: Nov 2022 PR (<i>'approximately two-fold longer than originally anticipated'</i>). Critique thread (uhdisj41): BF inflated vs no-cure null; along GPS-cure ↔ BAT-heterogeneity ridge, BF→1. The point scenario's modeled interim HR is 0.590, above the app's ~0.547 translated early-efficacy line and therefore compatible with continuation; the actual interim HR remains undisclosed. The 66 treatment discontinuations (Mar 2024) are not OS WCLFU; REGAL specifies long-term OS follow-up after treatment (<a href='https://www.globenewswire.com/news-release/2024/04/29/2871141/0/en/SELLAS-Life-Sciences-Announces-Positive-Recommendation-of-Independent-Data-Monitoring-Committee-Following-Completion-of-Enrollment-in-REGAL-Phase-3-Study.html' target='_blank'>enrollment PR</a>; <a href='https://clinicaltrials.gov/study/NCT04229979' target='_blank'>registry</a>).</p>"+
+  "<p><b>Model-family average &amp; sensitivity.</b> The 29 Oct 2026 central report (default seed 85614317, 350 draws) gives five-family-averaged P(significant)≈22.2%, P(failure)≈77.8%, and family-averaged HR median 0.771 with 90% model interval [0.610, 0.999]; T80 is pinned at m68 by the Oct 28 announcement. Exact-80 durable-family point HR ≈0.746 / Z ≈1.31. These are conditional on the declared priors and timing multinomial—not a frequentist CI or approval probability. Independent pooled-survival corroboration: Nov 2022 PR (<i>'approximately two-fold longer than originally anticipated'</i>). Critique thread (uhdisj41): BF inflated vs no-cure null; along GPS-cure ↔ BAT-heterogeneity ridge, BF→1. Arm-level HR/Z remain undisclosed. The 66 treatment discontinuations (Mar 2024) are not OS WCLFU; REGAL specifies long-term OS follow-up after treatment (<a href='https://www.globenewswire.com/news-release/2024/04/29/2871141/0/en/SELLAS-Life-Sciences-Announces-Positive-Recommendation-of-Independent-Data-Monitoring-Committee-Following-Completion-of-Enrollment-in-REGAL-Phase-3-Study.html' target='_blank'>enrollment PR</a>; <a href='https://clinicaltrials.gov/study/NCT04229979' target='_blank'>registry</a>).</p>"+
   "<p><b>Lead-time / IRM layer.</b> Primary estimand remains ITT OS from randomization. The lead-time slider (0–6 mo, default 3) is a <b>sensitivity display</b>: IRM = model from-rand medians (BAT/GPS/pooled); implied CR2-onset ≈ max(0, IRM − lead). It does not re-fit events, change isBiologicallyPlausible, or reinterpret the IA non-stop. Use it to reconcile REGAL-report medians with from-CR2 literature clocks (Suissa left-truncation; CW IRM tables).</p>"+
   "<p><b>SLS-009 — clinical &amp; commercial.</b> Selective CDK9i (tambiciclib/GFH009, GenFleet license). Single-arm Ph2 + Aza/Ven, post-Ven r/r AML-MR (<a href='https://ir.sellaslifesciences.com/news/News-Details/2025/SELLAS-Life-Sciences-Presents-Positive-Phase-2-Data-of-SLS009-in-Combination-with-AZAVEN-in-RelapsedRefractory-AML-MR-at-ASH-2025/default.aspx' target='_blank'>ASH 2025</a>; <a href='https://www.sec.gov/Archives/edgar/data/1390478/000139047826000004/sls-202603198xkexhibit991.htm' target='_blank'>SEC 8-K</a>): ORR 46–58% by line, mOS 8.9 vs ~2.6 historical (least pretreated), ASXL1/TP53 activity. Frontline 80-pt Ph2 initiated. Value driver: hypothetical Ph3 vs Aza/Ven (VIALE-A mOS 14.7, HR 0.66 [<a href='https://pubmed.ncbi.nlm.nih.gov/32023337/' target='_blank'>DiNardo, NEJM 2020</a>]). r/r signal ≠ randomized win — model it separately. P(approval) and peak-sales assumptions are user-adjustable priors.</p>"+
   "<p><b>Valuation — comps &amp; caveats.</b> Prevalence model: starts × penetration × duration → peak × price. EV = Σ peak × multiple (4–8× onc convention) + risk-adjusted WT1 platform (Cheever 2009 [<a href='https://pubmed.ncbi.nlm.nih.gov/19723653/' target='_blank'>PubMed</a>]; GPS ovarian/meso follow-ons per <a href='https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf' target='_blank'>corp deck</a>). Comps: Venclexta ~$2.6B '24; Gilead–Forty Seven ~$4.9B magrolimab (<a href='https://www.sec.gov/Archives/edgar/data/1667633/000110465920043980/a20-14980_68k.htm' target='_blank'>SEC</a>, Ph3 discontinued 2023); Onureg QUAZAR-positive but BMS bundles revenue (~$1.6B Other Growth group, no Onureg breakout). Regor ~$850M CDK deal cited in community as early M&amp;A anchor. P(GPS)/P(SLS) defaults are user priors (not Tab 1 neutral-prior MC band, not biology-first point P(win)). Cash $107M Mar 2026; basic outstanding ~181.3M (Q1 2026) vs FD modeled ~222M; dilution 90M→181M+ YoY. Equity $/sh = (EV + cash) / FD shares. TAM splits are DD estimates — stress-test in Tab 3 panels.</p>"+
-  "<p><b>Positioning summary.</b> REGAL: the event pace does not identify treatment benefit or magnitude pre-unblind. Biology-first Best Available Guess: marginal-arm readout HR ~0.50 and Z ~3.09 after replacing unsupported 26% loss with 10% WCLFU and transparently recalibrating GPS durability within its declared ranges. ELN prognostic groups affect this result only through the marginal survival curves; the actual stratified Cox result remains unknown. SLS-009: compelling single-arm signal, needs Ph3. Valuation: wide CrI by design — not a price target.</p>",
+  "<p><b>Positioning summary.</b> REGAL: the Oct 28 80th-event announcement fixes the pooled trigger timing, not treatment benefit or magnitude — no arm-level HR/Z was disclosed. Biology-first Best Available Guess (exact-80 durable-family point): marginal-arm readout HR ~0.75 and Z ~1.31 under current WCLFU/ELN assumptions; the older ~0.50 / Z ~3.09 figure was a pre-v5 calendar-time score. ELN prognostic groups affect this result only through the marginal survival curves; the actual stratified Cox result remains unknown. SLS-009: compelling single-arm signal, needs Ph3. Valuation: wide CrI by design — not a price target.</p>",
  phd:"<h3>PhD — no sugar</h3>"+
   "<p><b>Estimand &amp; identifiability.</b> Target: arm-specific S_j(t), j∈{GPS,BAT}, and stratified-Cox HR at the 80-event analysis (ITT OS from randomization, death from any cause). Public sufficient statistics: pooled event counts N_D(t), t∈{m46,m58,m63,m65}, plus IA continuation at D_IA=60. N_D(t)=Σ_j π_j ∫ h_j(u)S_j(u)du — a functional of ½(S_GPS+S_BAT) under 1:1 randomization. The map (S_GPS,S_BAT)↦{N_D(t_k)} is many-to-one: identical pooled trajectories arise from (i) true GPS benefit + standard BAT, (ii) null effect + inflated BAT heterogeneity/long-tail, (iii) GPS cure fraction + delayed separation + favorable BAT mix. Arm-level HR is <b>non-identified</b> without the split or binding structural constraints. Any scalar HR report imports priors; we emit a posterior over HR under declared generative models.</p>"+
-  "<p><b>Likelihood, ABC, &amp; interim.</b> Event increments modeled Poisson: ΔD_k ~ Pois(λ_k), λ_k = E[ΔN_D] from simulated enrollment × arm-specific survival; m65 term uses P(ΔD≤1) for the &lt;80 constraint. Weight ∝ ∏_k Pois(ΔD_k|λ_k) — approximate Bayesian computation (Beaumont et al., <i>Genetics</i> 2002). IA continuation factor: w_cont = Φ(z_eff−θ_IA)−Φ(z_fut−θ_IA) with z_eff≈2.34 (OBF, Lan-DeMets 1983), z_fut≈0.4 (mild futility). Conditional power for 'win': CP = ∫_{z_fut}^{z_eff} φ(z−θ_IA) Φ((θ_80+ρ(z−θ_IA)−z_final)/√(1−ρ²)) dz / P(continue), ρ=√(D_IA/D_F) — canonical GS Brownian correlation of sequential log-rank scores (Jennison-Turnbull 2000; Proschan-Hunsberger 1995). The app uses marginal-arm log-rank drift θ = (Σw(O−E))/√(Σw²V), with w=1 (LR) or (1−Ŝ_pool) for FH(0,1). It does not reconstruct the published poor-vs-other cytogenetics and other analysis strata.</p>"+
-  "<p><b>Bayes-factor / ridge critique — correct and important.</b> Large BFs require a discriminating alternative. Against a no-cure null, cure-structured GPS models inflate BF — but blinded pooled counts cannot discriminate GPS mixture-cure from BAT Weibull+plateau along the <b>identifiability ridge</b>: both reproduce 60/72/78 with comparable Poisson weights ⇒ marginal BF→1. Assigning the durable stratum to GPS is a modeling choice, not an empirical identification. Schoenfeld power: 90% at HR 0.636 requires ~205 events; at 80 events, HR 0.636 is the ~50%-power detection threshold — interpreting 0.636 as the 'expected effect' is a category error. IA non-crossing (θ_IA below z_eff) truncates ultra-low-HR posterior mass (observed IA HR ≳ 0.55 under PH). Under <b>neutral-prior MC</b>, binding vs non-binding IA shifts P(win) ~50% vs ~78%; biology-first Best Available Guess has high point P(win) — only the binding IA toggle differs. Valuation P(GPS) (default 65%) is a separate user prior. The SAP binding status is not fully public.</p>"+
+  "<p><b>Likelihood, ABC, &amp; interim.</b> Timing uses one fixed-126 multinomial over announced increments through 80 @ m68; an optional historical m66 wording term (default off) can add P(ΔD≤1) for the superseded Aug “approaching” phrase. Efficacy-family priors are not updated by pooled anchors. Approximate Bayesian computation framing (Beaumont et al., <i>Genetics</i> 2002) is retained as model-sensitivity language, not a formal posterior. IA continuation factor: w_cont = Φ(z_eff−θ_IA)−Φ(z_fut−θ_IA) with z_eff≈2.34 (OBF, Lan-DeMets 1983), z_fut≈0.4 (mild futility). Conditional power for 'win': CP = ∫_{z_fut}^{z_eff} φ(z−θ_IA) Φ((θ_80+ρ(z−θ_IA)−z_final)/√(1−ρ²)) dz / P(continue), ρ=√(D_IA/D_F) — canonical GS Brownian correlation of sequential log-rank scores (Jennison-Turnbull 2000; Proschan-Hunsberger 1995). The app uses marginal-arm log-rank drift θ = (Σw(O−E))/√(Σw²V), with w=1 (LR) or (1−Ŝ_pool) for FH(0,1). It does not reconstruct the published poor-vs-other cytogenetics and other analysis strata.</p>"+
+  "<p><b>Bayes-factor / ridge critique — correct and important.</b> Large BFs require a discriminating alternative. Against a no-cure null, cure-structured GPS models inflate BF — but blinded pooled counts cannot discriminate GPS mixture-cure from BAT Weibull+plateau along the <b>identifiability ridge</b>: both reproduce 60/72/78 with comparable Poisson weights ⇒ marginal BF→1. Assigning the durable stratum to GPS is a modeling choice, not an empirical identification. Schoenfeld power: 90% at HR 0.636 requires ~205 events; at 80 events, HR 0.636 is the ~50%-power detection threshold — interpreting 0.636 as the 'expected effect' is a category error. IA non-crossing (θ_IA below z_eff) truncates ultra-low-HR posterior mass (observed IA HR ≳ 0.55 under PH). Under the current five-family average, binding vs informational IA barely moves P(significant) (~22% class); the biology-first durable point has only modest point P(win)≈Φ(Z−2.012)≈24% (Z≈1.31). Valuation P(GPS) (default 65%) is a separate user prior. The SAP binding status is not fully public.</p>"+
   "<p><b>Generative-model tensions.</b> (1) Lead-time/left-truncation: ≤6-mo CR2→rand + &gt;6-mo life-expectancy entry (Suissa 2008, AJE) inflates from-randomization medians ~1–3 mo vs from-CR2 literature — HR-invariant under PH but shifts absolute BAT/GPS medians and event timing. (2) BAT-tail biology: Kurosawa (<a href='https://haematologica.org/article/view/5781' target='_blank'>Haematologica 2010</a>) whole-cohort 3-yr OS 14% (no-HCT relapsed ≥2 mo, not pure CR2; CR2 subgroups higher) vs event-fit pushing fitted BAT plateau ≥18–24% — unresolved tension unless IA non-binding, favorable enrollment, or transplant crossover. (3) Missing OS status: the model uses 10% common-arm independent WCLFU by month 36 (2–15% sampled); REGAL has not disclosed it, and informative/differential loss remains unidentified. Administrative cutoff censoring and treatment discontinuation are not biological loss. (4) Open-label BAT: post-2020 Ven availability in control arm may improve BAT relative to Kurosawa-era priors — confounds external benchmarks, not internal HR if ITT maintained.</p>"+
-  "<p><b>Posterior summary &amp; calibration.</b> All Monte Carlo probabilities are conditional on the displayed input ranges, event-likelihood approximation and interim assumptions. The biology-first point has marginal-arm readout HR≈0.50 and Z≈3.09; this is not the unavailable SAP-stratified result. ELN decomposition changes the output only through its effect on the two marginal curves. RMST (Uno 2014) would be more robust than HR under NPH/delayed GPS effect; FH weighting remains an exploratory sensitivity.</p>"+
+  "<p><b>Posterior summary &amp; calibration.</b> All Monte Carlo probabilities are conditional on the displayed input ranges, event-likelihood approximation and interim assumptions. The biology-first exact-80 durable-family point has marginal-arm readout HR≈0.75 and Z≈1.31; the older ≈0.50 / Z≈3.09 figure was a pre-v5 calendar-time score. Neither is the unavailable SAP-stratified result. ELN decomposition changes the output only through its effect on the two marginal curves. RMST (Uno 2014) would be more robust than HR under NPH/delayed GPS effect; FH weighting remains an exploratory sensitivity.</p>"+
   "<p><b>SLS-009 — evidence grade.</b> Open-label single-arm Ph2 + Aza/Ven, post-Ven r/r AML-MR (<a href='https://www.sec.gov/Archives/edgar/data/1390478/000139047826000004/sls-202603198xkexhibit991.htm' target='_blank'>SEC 8-K</a>; <a href='https://ashpublications.org/blood/article/146/Supplement%201/3423/552036/' target='_blank'>ASH 2025</a>): ORR 46%, CR/CRi 29%, mOS 8.9 mo (least pretreated) vs external benchmark ~2.4–2.6 mo (<a href='https://doi.org/10.1080/10428194.2022.2113530' target='_blank'>Zainaldin 2022</a>) — large apparent effect but confounded by selection, immortal time, and historical-control drift (Stahl-like salvage cohorts ~6 mo mOS). ASXL1/TP53 subset ORRs hypothesis-generating. Frontline randomized Ph2 (~80 pts US + IMPACT-AML EU) enrolling (<a href='https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Announces-Enrollment-of-First-Patient-in-Newly-Diagnosed-First-Line-AML-Trial-of-SLS009/default.aspx' target='_blank'>Mar 2026</a>); commercial option value modeled vs VIALE-A (mOS 14.7, HR 0.66). Tab 2 MC frontline power uses Schoenfeld Z at user-set event count — not a disclosed SAP. r/r single-arm signal ≠ P(registrational success).</p>"+
   "<p><b>Valuation — epistemic limits.</b> EV = Σ risk-adjusted(peak_j × multiple_j) + WT1 platform lump. Peak = (incidence × penetration × duration) × price — each input is a prior. WT1 platform slider captures GPS follow-on optionality (ovarian Ph2 completed, mesothelioma, GPS-Plus, China license per <a href='https://s203.q4cdn.com/139585304/files/doc_presentations/2026/Feb/03/Sellas-Corporate-Overview-February-2026.pdf' target='_blank'>corp deck</a>) beyond modeled AML peaks; SLS-009 is CDK9, not WT1. Multiples 4–8× are convention. Comps: Venclexta ~$2.6B (realized); Gilead–Forty Seven ~$4.9B pre-approval magrolimab — failed Ph3 (ENHANCE 2023); Onureg/QUAZAR (HR 0.69, mOS 24.7 vs 14.8) with undisclosed peak sales bounds maintenance TAM optimism. P(GPS)/P(SLS) defaults (65%/55%) are <b>user priors</b> for risk-adjustment — not Tab 1 neutral-prior MC P(win) (~50–78%) and not biology-first point P(win); not NPV-discounted DCF. TAM (CR2 ~3K/yr) is community DD. Cash $107.1M Mar 2026; basic outstanding ~181.3M vs FD modeled ~222M; ATM $150M unused. Equity $/sh = (EV + cash) / FD shares. CIC severance amendments ≠ disclosed M&amp;A.</p>"+
   "<p><b>Primary refs:</b> Cox 1972; Schoenfeld 1981/83; O'Brien &amp; Fleming 1979; Lan &amp; DeMets 1983; Fleming-Harrington 1991; Jennison-Turnbull 2000; Uno 2014 (RMST); Boag 1949 (cure); Suissa 2008 (lead-time); Kurosawa 2010; DiNardo 2020 (VIALE-A); Beaumont 2002 (ABC). Full citation lists in Tabs 1–3 References.</p>"
@@ -2376,8 +2522,8 @@ function refreshExplainFacts(html){
   const valuation='<p><b>Valuation limits.</b> The peak-sales model uses judgmental pricing, penetration, duration, multiples, and P(approval) inputs—not regulatory forecasts or outputs of Tab 1. Q2 cash was <b>$138.3M</b>; basic shares were ~201.9M and modeled fully diluted shares are ~217.6M. The unused $150M ATM is a possible dilution sensitivity, not issued stock. <a href="https://www.sec.gov/Archives/edgar/data/1390478/000139047826000012/sls-20260630.htm" target="_blank">Q2 2026 10-Q</a></p>';
   const interim='<p><b>Interim interpretation.</b> The verified fact is that the IDMC recommended continuation at 60 events. HR ≈0.547 is the model’s proportional-hazards translation of an assumed O’Brien–Fleming efficacy boundary; the actual interim HR and detailed stopping implementation are not public. Binding mode conditions on continuation; informational mode applies no continuation/futility selection.</p>';
   const endpoint='<p><b>REGAL endpoint implementation.</b> REGAL is an open-label, 126-patient randomized, event-driven OS trial with final analysis at 80 deaths and expected allocation 63/arm. The published primary method is a Cox model stratified by CR1 duration, poor-vs-other cytogenetics, CR2/CRp2 and MRD. Poor cytogenetics is not equivalent to ELN adverse. Because patient-level factors are unavailable, the app computes an unstratified score from marginal BAT/GPS curves; ELN groups construct those curves but do not define score strata. HR 0.636 is the design alternative, not a second formal win rule.</p>';
-  const posterior='<p><b>Posterior summary.</b> The app reports reproducible, preset-centered Poisson-likelihood-weighted Monte Carlo results with sampled T80 paths and fit diagnostics. ELN draws first construct marginal BAT/GPS curves; the efficacy calculation is then unstratified because actual poor-cytogenetics and other SAP stratum data are unavailable. Blinded pooled counts do not identify the treatment-arm HR; every PoS remains conditional on displayed priors and the selected interim/status assumptions.</p>';
-  const likelihood='<p><b>Likelihood and timing.</b> Expected event increments receive approximate Poisson likelihood weights at 60, 72 and 78 events. If enabled, the Aug sensitivity conditions on at most one later event through Aug 11; disabling it uses confirmed milestones only. Every draw evaluates eventual significance at the 80-death analysis and reports endpoint reach by a selected date separately. Model percentiles are not observed confidence intervals.</p>';
+  const posterior='<p><b>Model-sensitivity summary.</b> The app reports reproducible, pseudo-likelihood-weighted sensitivity results with sampled T80 paths and explicit efficacy-family averaging. ELN draws construct marginal curves only; efficacy remains pooled because actual SAP strata are unavailable. These are model intervals, not Bayesian posteriors or credible intervals.</p>';
+  const likelihood='<p><b>Likelihood and timing.</b> A separate timing nuisance model receives one fixed-126 multinomial pseudo-likelihood from confirmed 60/72/78/80 cumulative deaths. The 80th death was announced Oct 28, 2026; T80 is that public timing bound. Efficacy-family priors are not updated by those pooled anchors. Arm-level HR/Z remain undisclosed. Every final score is normalized to exactly 80 deaths.</p>';
   html=html
     .replace(/<p><b>SLS-009[^<]*?<\/b>[\s\S]*?<\/p>/g,sls)
     .replace(/<p><b>(?:The key number — hazard ratio \(HR\)\.|Survival curves &amp; the hazard ratio\.|REGAL design &amp; estimand\.|REGAL — trial architecture\.)<\/b>[\s\S]*?<\/p>/g,endpoint)
@@ -2385,13 +2531,23 @@ function refreshExplainFacts(html){
     .replace(/<p><b>(?:Interim analysis &amp; what it implies\.|Interim inference &amp; power arithmetic\.)<\/b>[\s\S]*?<\/p>/g,interim)
     .replace(/<p><b>(?:Posterior &amp; sensitivity\.|Posterior summary &amp; calibration\.)<\/b>[\s\S]*?<\/p>/g,posterior)
     .replace(/<p><b>(?:Monte Carlo \/ likelihood\.|Likelihood, ABC, &amp; interim\.)<\/b>[\s\S]*?<\/p>/g,likelihood);
-  return ('<div class="callout-note"><b>Sep 18, 2026 update:</b> 78 events were announced in May. On Aug 11 SELLAS said “approaching” 80 but disclosed no count or data cutoff; treating that phrase as 78–79 is an explicit default-on assumption, with confirmed-only mode available. No official event-80 announcement was found through Sep 18. T80 is a predictive event distribution, distinct from announcement timing.</div>'+html)
-    .replace(/78 recorded as of May 2026/g,'78 announced in May 2026; still “approaching” 80 on Aug 11')
-    .replace(/78 as of 11 May 2026/g,'78 announced 11 May 2026; still “approaching” 80 on Aug 11')
-    .replace(/t ∈ \{m46, m58, m63, m65\}/g,'t ∈ {m46, m58, m63, m66}')
-    .replace(/t∈\{m46,m58,m63,m65\}/g,'t∈{m46,m58,m63,m66}')
-    .replace(/P\(Δ≤1 at m65\)/g,'P(Δ≤1 through official m66 status)')
-    .replace(/m65 term uses/g,'m66 official-status term uses')
+  return ('<div class="callout-note"><b>Nov 17, 2026 topline:</b> REGAL met its primary endpoint. Locked HR '+TOPLINE.hr.toFixed(2)+', two-sided p='+TOPLINE.pTwoSided.toFixed(3)+', median OS '+TOPLINE.mosGps.toFixed(1)+' vs '+TOPLINE.mosBat.toFixed(1)+' months, at the pre-specified 80 deaths. The 95% CI and Kaplan–Meier curves were not released. The essays below describe the pre-readout model. Curve families and the reconstructed interval are on <a href="#km" onclick="document.querySelector(\'.tabbtn[data-tab=km]\').click();return false;">KM &amp; 95% CI</a>.</div>'+html)
+    .replace(/approximate-Bayesian posterior/gi,'pseudo-likelihood-weighted model interval')
+    .replace(/posterior over HR under declared generative models/gi,'model interval over HR under declared generative families')
+    .replace(/Why posterior, not point estimate/gi,'Why a model interval, not a point estimate')
+    .replace(/78 recorded as of May 2026/g,'78 announced in May 2026; 80 announced Oct 28, 2026')
+    .replace(/78 as of 11 May 2026/g,'78 announced 11 May 2026; 80 announced 28 Oct 2026')
+    .replace(/t ∈ \{m46, m58, m63, m65\}/g,'t ∈ {m46, m58, m63, m68}')
+    .replace(/t∈\{m46,m58,m63,m65\}/g,'t∈{m46,m58,m63,m68}')
+    .replace(/P\(Δ≤1 at m65\)/g,'optional historical P(Δ≤1 @ m66 wording)')
+    .replace(/m65 term uses/g,'optional historical m66 wording term uses')
+    .replace(/P\(Δ≤1 at m66\)/g,'optional historical P(Δ≤1 @ m66 wording)')
+    .replace(/weight each draw by Poisson likelihood on event increments \(60, \+12, \+6, P\(Δ≤1 at m66\)\)/g,'weight each draw by a fixed-126 multinomial on event increments (60, +12, +6, +2 @ m68)')
+    .replace(/marginal-arm readout HR ~0\.50 and Z ~3\.09/g,'exact-80 durable-family point HR ~0.75 and Z ~1.31')
+    .replace(/marginal-arm readout HR≈0\.50 and Z≈3\.09/g,'exact-80 durable-family point HR≈0.75 and Z≈1.31')
+    .replace(/Tab 1 neutral-prior MC P\(win\) \(~50–78%\)/g,'Tab 1 five-family-averaged P(significant) (~22%)')
+    .replace(/from Tab 1 neutral-prior MC P\(win\) \(~50–78%\)/g,'from Tab 1 five-family-averaged P(significant) (~22%)')
+    .replace(/still “approaching” 80 on Aug 11/g,'80 announced Oct 28, 2026')
     .replace(/~\$107\.1M cash Mar 2026/g,'$138.3M cash Jun 2026')
     .replace(/~\$107M cash \(Mar 2026/g,'$138.3M cash (Jun 2026')
     .replace(/~\$107M cash in March 2026/g,'$138.3M cash at Jun 30, 2026')

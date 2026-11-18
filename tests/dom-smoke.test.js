@@ -73,16 +73,16 @@ test("top tab buttons exist with expected data-tab values", () => {
   const tabs = matchAll(/class="tabbtn[^"]*"[^>]*data-tab="([^"]+)"/g, html).map(
     (m) => m[1]
   );
-  assert.equal(tabs.length, 6);
+  assert.equal(tabs.length, VALID_TABS.length);
   assert.deepEqual(tabs, VALID_TABS);
 });
 
-test("mobile nav panel exposes all six tabs", () => {
+test("mobile nav panel exposes every primary tab", () => {
   const navTabs = matchAll(
     /<div id="mobileNavPanel"[\s\S]*?<\/div>/g,
     html
   )[0][0].match(/data-tab="([^"]+)"/g).map((s) => s.slice(10, -1));
-  assert.equal(navTabs.length, 6);
+  assert.equal(navTabs.length, VALID_TABS.length);
   assert.deepEqual(navTabs, VALID_TABS);
 });
 
@@ -105,7 +105,7 @@ test("The Statistics tab is fully wired (page, header tab, mobile nav)", () => {
   assert.match(js, /tabsRendered=\{[^}]*statistics/);
   assert.match(
     js,
-    /\["gps","sls009","value","explain","statistics","biology"\]\.forEach\(id=>\{\$\("tab-"\+id\)/
+    /\["gps","sls009","value","explain","statistics","biology","failure","km"\]\.forEach\(id=>\{\$\("tab-"\+id\)/
   );
 });
 
@@ -117,7 +117,7 @@ test("The Biology tab is fully wired (page, header tab, mobile nav)", () => {
   assert.match(js, /tabsRendered=\{[^}]*biology/);
   assert.match(
     js,
-    /\["gps","sls009","value","explain","statistics","biology"\]\.forEach\(id=>\{\$\("tab-"\+id\)/
+    /\["gps","sls009","value","explain","statistics","biology","failure","km"\]\.forEach\(id=>\{\$\("tab-"\+id\)/
   );
 });
 
@@ -416,7 +416,11 @@ test("bind/nonbind are not separate forward preset buttons", () => {
   assert.ok(!forward.includes("nonbind"));
   assert.ok(forward.includes("moderate"));
   assert.match(html, /id="hdrHrCallout"/);
-  assert.match(html, /Biology-first ~0\.50 · Moderate DD ~0\.64 · Legacy pooled ridge ~0\.45–0\.64/);
+  assert.match(html, /HR 0\.59 · two-sided p=0\.035 · median OS 24\.0 vs 14\.7 months · Nov 17, 2026/);
+  assert.match(html, /Historical sensitivity: Aug 11/);
+  assert.match(html, /Default off\. Superseded by the Oct 28/);
+  assert.match(html, /Announced 80th event/);
+  assert.doesNotMatch(html, /Model assumption, enabled by default/);
   assert.match(html, /id="mcFloor"/);
   assert.match(html, /Binding interim IA/);
 });

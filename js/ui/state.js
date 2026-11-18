@@ -6,10 +6,55 @@ import {
   VALUATION_PRESETS,
   ELN_PRESETS,
   DEFAULT_ELN,
+  EFFICACY_FAMILIES,
+  TIMING_DEFAULTS,
   FACTS
 } from "../data/model-config.js";
 
-export const VALID_TABS = ["gps", "sls009", "value", "explain", "statistics", "biology"];
+/** Pooled-family sliders the ELN engine does not read. Keep locked in ELN mode. */
+export const ELN_UNUSED_SLIDER_IDS = Object.freeze(["bat", "batc", "gpsc", "gpsu", "xtx", "batk"]);
+
+/**
+ * Why a REGAL control is disabled, or null if it is a live engine input.
+ * Inverse mode still sweeps GPS cure (gpsc); ELN mode never reads pooled BAT/GPS/xtx/batk.
+ */
+export function sliderLockReason(id, ctx = {}) {
+  const family = ctx.modelFamily || "eln";
+  const mode = ctx.regalMode || "forward";
+  const leaky = ctx.benefitModel === "leaky";
+  const autofit = ctx.autofit === true;
+  if (family === "eln") {
+    const eln = {
+      bat: "Legacy / unused in ELN — replaced by ELN BAT mOS & 3-year OS inputs above.",
+      batc: "Legacy / unused in ELN — BAT tail is implied by the ELN 3-year OS inputs above.",
+      gpsc: "Legacy / unused in ELN — replaced by ELN GPS durable-share inputs above.",
+      gpsu: "Legacy / unused in ELN — non-durable GPS follows the ELN BAT baseline (or the leaky multiplier).",
+      xtx: "Legacy / unused in ELN — replaced by arm-specific BAT/GPS HCT inputs above.",
+      batk: "Legacy / unused in ELN — Weibull shape applies only to the pooled homogeneous family.",
+      autofit: "Auto-fit writes the unused pooled GPS plateau. Set ELN durable shares above instead."
+    };
+    if (eln[id]) return eln[id];
+  }
+  if (id === "gpsNonDurableGain") {
+    if (family === "eln" && leaky) return null;
+    return family === "eln"
+      ? "Used only when “Leaky benefit among non-durable patients” is selected."
+      : "Unused in legacy pooled mode — GPS residual mOS is the gpsu slider.";
+  }
+  if (mode === "inverse" && (id === "bat" || id === "batc" || id === "gpsu")) {
+    return "Derived by the inverse solver (not a free input).";
+  }
+  if (mode === "forward" && family === "pooled" && autofit && id === "gpsc") {
+    return "Auto-fit is solving GPS plateau to the 72-event @ m58 target.";
+  }
+  return null;
+}
+
+export function isSliderLocked(id, ctx) {
+  return sliderLockReason(id, ctx) != null;
+}
+
+export const VALID_TABS = ["gps", "sls009", "value", "explain", "statistics", "biology", "failure", "km"];
 export const EXPLAIN_LEVELS = ["eli5", "ms", "hs", "col", "pro", "phd"];
 export const REQUIRED_PRESET_KEYS = ["bat", "batc", "gpsc", "gpsu", "delay", "mid", "k"];
 export const REQUIRED_INV_KEYS = ["gpsc", "batcap"];
@@ -46,7 +91,7 @@ export function b64urlDecode(str) {
 
 /** Canonical default state — mirrors the initial slider `value=` attributes in
  *  index.html plus the module defaults in js/main.js. */
-export const SHARE_SCHEMA_VERSION = 4;
+export const SHARE_SCHEMA_VERSION = 5;
 export const DEFAULT_STATE = {
   v: SHARE_SCHEMA_VERSION,
   tab: "gps",
@@ -59,8 +104,10 @@ export const DEFAULT_STATE = {
   gps: {
     bat: 13, batc: 0, batk: 1, gpsc: 42, gpsu: 42.5, delay: 3, xtx: 0,
     cens: 10, mid: 28, k: 0.15, batcap: 14, autofit: false, fhTest: false,
-    zfut: 0.4, mcFloor: true, assumeStatus: true, cutoff: 72,
-    modelFamily: "eln", ...DEFAULT_ELN
+    zfut: 0.4, mcFloor: true, assumeStatus: false, cutoff: 72,
+    modelFamily: "eln", efficacyFamily:"average", ...TIMING_DEFAULTS,
+    familyWeightNull:20,familyWeightPh:20,familyWeightDelayed:20,familyWeightDurable:20,familyWeightResponder:20,
+    ...DEFAULT_ELN
   },
   sls: {
     sls_os: 8.9, sls_bench: 4.0, sls_orr: 46, fl_base: 14.7, fl_sls: 20,
@@ -204,11 +251,14 @@ export const SHARE_FIELD_DEFS = [
   ["md", "gps", "mid"], ["kk", "gps", "k"], ["bp", "gps", "batcap"], ["af", "gps", "autofit"],
   ["fh", "gps", "fhTest"], ["zf", "gps", "zfut"], ["mf", "gps", "mcFloor"], ["as", "gps", "assumeStatus"],
   ["co", "gps", "cutoff"], ["fm", "gps", "modelFamily"],
+  ["efm","gps","efficacyFamily"],["tm","gps","timingMedian"],["tsh","gps","timingShape"],["tt","gps","timingTail"],["tc","gps","timingCens"],["tmd","gps","timingMid"],["tk","gps","timingK"],
+  ["fwn","gps","familyWeightNull"],["fwp","gps","familyWeightPh"],["fwd","gps","familyWeightDelayed"],["fwc","gps","familyWeightDurable"],["fwr","gps","familyWeightResponder"],
   ["ef", "gps", "mixFav"], ["ei", "gps", "mixInt"], ["ea", "gps", "mixAdv"],
   ["mfv", "gps", "batMosFav"], ["mit", "gps", "batMosInt"], ["mad", "gps", "batMosAdv"],
   ["s3f", "gps", "bat3Fav"], ["s3i", "gps", "bat3Int"], ["s3a", "gps", "bat3Adv"],
   ["gdf", "gps", "gpsDurFav"], ["gdi", "gps", "gpsDurInt"], ["gda", "gps", "gpsDurAdv"],
   ["gng", "gps", "gpsNonDurableGain"], ["gxt", "gps", "gpsXtx"], ["bxt", "gps", "batXtx"],
+  ["htm", "gps", "txMonth"], ["htd", "gps", "txMedian"], ["htc", "gps", "txCure"],
   ["gbm", "gps", "benefitModel"],
   ["so", "sls", "sls_os"], ["sb", "sls", "sls_bench"], ["sr", "sls", "sls_orr"], ["fb", "sls", "fl_base"],
   ["fs", "sls", "fl_sls"], ["tb", "sls", "tp_base"], ["ts", "sls", "tp_sls"], ["sl", "sls", "sls_flev"],
@@ -235,6 +285,13 @@ LEGACY_V3_DEFAULT_STATE.gps.cens = 26;
 LEGACY_V3_DEFAULT_STATE.gps.gpsDurFav = 60;
 LEGACY_V3_DEFAULT_STATE.gps.gpsDurInt = 37;
 LEGACY_V3_DEFAULT_STATE.gps.gpsXtx = 13;
+LEGACY_V3_DEFAULT_STATE.gps.assumeStatus = true;
+const LEGACY_V4_DEFAULT_STATE = clone(DEFAULT_STATE);
+LEGACY_V4_DEFAULT_STATE.v = 4;
+LEGACY_V4_DEFAULT_STATE.gps.assumeStatus = true;
+LEGACY_V4_DEFAULT_STATE.gps.gpsDurFav = 74;
+LEGACY_V4_DEFAULT_STATE.gps.gpsDurInt = 51;
+LEGACY_V4_DEFAULT_STATE.gps.gpsNonDurableGain = 1;
 
 /** Strip float noise so sliders don't serialize as 12-decimal values. */
 function roundVal(v) {
@@ -258,8 +315,8 @@ function overlayInverse(g, q) {
 
 /** Baseline for the *value* diff: defaults with the active presets overlaid. */
 function buildValueBaseline(markers, schemaVersion = SHARE_SCHEMA_VERSION) {
-  const legacyV3 = schemaVersion === 3;
-  const b = clone(legacyV3 ? LEGACY_V3_DEFAULT_STATE : DEFAULT_STATE);
+  const legacyV3 = schemaVersion === 3,legacyV4=schemaVersion===4;
+  const b = clone(legacyV3 ? LEGACY_V3_DEFAULT_STATE : legacyV4?LEGACY_V4_DEFAULT_STATE:DEFAULT_STATE);
   if ((markers.regalMode || "forward") === "inverse") {
     const q = SHARE_INV[markers.activeInvPreset];
     if (q) overlayInverse(b.gps, q);
@@ -274,6 +331,8 @@ function buildValueBaseline(markers, schemaVersion = SHARE_SCHEMA_VERSION) {
       const currentEln = ELN_PRESETS[presetName] || DEFAULT_ELN;
       const eln = legacyV3 && ["best", "bind", "nonbind"].includes(presetName)
         ? { ...currentEln, gpsDurFav: 60, gpsDurInt: 37, gpsXtx: 13 }
+        : legacyV4 && ["best","bind","nonbind"].includes(presetName)
+        ? { ...currentEln, gpsDurFav:74,gpsDurInt:51,gpsNonDurableGain:1 }
         : currentEln;
       Object.assign(b.gps, eln);
     }
@@ -364,7 +423,7 @@ function inflateDelta(payload) {
     markers[f] = Object.prototype.hasOwnProperty.call(payload, code) ? payload[code] : DEFAULT_STATE[f];
   }
   const state = buildValueBaseline(markers, schemaVersion);
-  state.v = schemaVersion >= 4 ? 4 : schemaVersion >= 3 ? 3 : 2;
+  state.v = schemaVersion >= 5 ? 5 : schemaVersion >= 4 ? 4 : schemaVersion >= 3 ? 3 : 2;
   // Links written before model-family support represented the homogeneous model.
   // v2 ELN links remain compatible; their retired `sf` efficiency field is
   // intentionally ignored because the score no longer applies that artifact.
@@ -407,9 +466,14 @@ export function paramsFromPresetQ(q) {
     mid: q.mid || 25,
     k: q.k || 0.15,
     fh: false,
-    assumeStatus: q.assumeStatus !== false,
+    assumeStatus: q.assumeStatus === true,
     zfut: ZFUT,
-    modelFamily: q.modelFamily || "eln"
+    modelFamily: q.modelFamily || "eln",
+    efficacyFamily:q.efficacyFamily||"average",
+    ...TIMING_DEFAULTS,
+    timingMedian:q.timingMedian??TIMING_DEFAULTS.timingMedian,
+    timingShape:q.timingShape??TIMING_DEFAULTS.timingShape,
+    timingTail:q.timingTail??TIMING_DEFAULTS.timingTail
   };
   return out.modelFamily==="pooled"?out:withElnRuntime(out,q.eln || ELN_PRESETS[elnPreset] || DEFAULT_ELN);
 }
@@ -425,6 +489,9 @@ export function withElnRuntime(p, e = DEFAULT_ELN) {
     gpsXtx: Math.max(0, +e.gpsXtx || 0) / 100,
     batXtx: Math.max(0, +e.batXtx || 0) / 100,
     benefitModel: e.benefitModel === "leaky" ? "leaky" : "durable"
+    ,txMonth:Math.max(1,+e.txMonth||6)
+    ,txMedian:Math.max(3,+e.txMedian||16)
+    ,txCure:Math.max(0,Math.min(.8,(+e.txCure||45)/100))
   });
 }
 
@@ -437,7 +504,7 @@ export function normalizeElnMix(fav, int, adv) {
 export function paramsFromPreset(name, q, mode, P, INV) {
   q = q || (mode === "inverse" ? INV[name] : P[name]);
   if (!q) return null;
-  const base = { osmode: "itt", batk: q.batk != null ? q.batk : 1, fh: false, assumeStatus: q.assumeStatus !== false, zfut: ZFUT, modelFamily: mode === "inverse" ? "pooled" : (q.modelFamily || "eln") };
+  const base = { osmode: "itt", batk: q.batk != null ? q.batk : 1, fh: false, assumeStatus: q.assumeStatus === true, zfut: ZFUT, modelFamily: mode === "inverse" ? "pooled" : (q.modelFamily || "eln"),efficacyFamily:q.efficacyFamily||"average",...TIMING_DEFAULTS };
   if (mode === "inverse") {
     const ir = inverseSolve(
       Object.assign({}, base, {
@@ -539,7 +606,7 @@ export function computeValuationMetrics(v) {
 /** Biology-first header scenario — GPS/SLS clinical presets stay fixed; valuation may be live.
  *  Keep in sync with P / SLSP / VALP preset tables in js/main.js. */
 export const FROZEN_BEST_EST = {
-  label: "ELN-explicit central · 10% OS LTFU · risk-adj @ P(GPS)=65%",
+  label: "Durable-family point sensitivity · separate from central family-average PoS",
   gpsPreset: SHARE_P.best,
   slsPreset: SHARE_SLSP.best,
   valPreset: SHARE_VALP.best,
@@ -586,8 +653,8 @@ export function computeFrozenBestEst(valOverrides) {
   const ra = live.riskAdjusted;
   return {
     label: ra
-      ? "ELN-explicit central · 10% OS LTFU · risk-adj @ P(GPS)="+inputs.pgps+"%"
-      : "ELN-explicit central · 10% OS LTFU · gross",
+      ? "Durable-family point sensitivity · risk-adj valuation prior P(GPS)="+inputs.pgps+"%"
+      : "Durable-family point sensitivity · gross valuation",
     gpsHr,
     slsOsRatio,
     EV: live.EV,

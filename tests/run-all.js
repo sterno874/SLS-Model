@@ -15,8 +15,13 @@ const files = [
   "smoke.test.js",
   "ui-logic.test.js",
   "dom-smoke.test.js",
+  "tutorial.test.js",
   "smoke-ui.test.js",
   "audit-fixes.test.js",
+  "statistical-corrections.test.js",
+  "failure-case.test.js",
+  "citations.test.js",
+  "topline.test.js",
   "market-quote.test.js"
 ].map((f) => path.join(dir, f));
 

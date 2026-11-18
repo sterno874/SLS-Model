@@ -31,10 +31,14 @@ import {
   BASIC_SHARES_M,
   FD_SHARES_M,
   ATM_SHARES_M,
-  formatShareDilutionSubtitle
+  formatShareDilutionSubtitle,
+  sliderLockReason,
+  isSliderLocked,
+  ELN_UNUSED_SLIDER_IDS
 } from "../js/ui/state.js";
 import { mk } from "./helpers.js";
 import { P, INV, PLAUSIBLE_PRESET_NAMES, INVERSE_PRESET_NAMES } from "./fixtures/presets.js";
+import { REGAL_PRESETS } from "../js/data/model-config.js";
 
 const PARAM_SHAPE_KEYS = [
   "bat",
@@ -71,6 +75,27 @@ const VAL_DEFAULTS = {
   pgps: 65,
   psls: 55
 };
+
+test("ELN BAG locks only unused pooled knobs", () => {
+  const eln = { modelFamily: "eln", regalMode: "forward", benefitModel: "durable", autofit: false };
+  for (const id of ELN_UNUSED_SLIDER_IDS) {
+    assert.ok(isSliderLocked(id, eln), `${id} should be locked in ELN`);
+    assert.match(sliderLockReason(id, eln), /legacy|unused|replaced/i);
+  }
+  assert.ok(isSliderLocked("autofit", eln));
+  assert.ok(isSliderLocked("gpsNonDurableGain", eln));
+  for (const id of ["delay", "cens", "mid", "k", "zfut"]) {
+    assert.equal(sliderLockReason(id, eln), null, `${id} must stay live in ELN`);
+  }
+  const leaky = { ...eln, benefitModel: "leaky" };
+  assert.equal(sliderLockReason("gpsNonDurableGain", leaky), null);
+  const inverse = { modelFamily: "pooled", regalMode: "inverse", benefitModel: "durable" };
+  assert.ok(isSliderLocked("bat", inverse));
+  assert.ok(isSliderLocked("gpsu", inverse));
+  assert.equal(sliderLockReason("gpsc", inverse), null, "inverse must keep GPS cure live");
+  assert.equal(sliderLockReason("xtx", inverse), null);
+  assert.equal(sliderLockReason("delay", inverse), null);
+});
 
 test("paramsFromPreset('best') returns full survival param shape", () => {
   const p = paramsFromPreset("best", null, "forward", P, INV);
@@ -207,12 +232,23 @@ test("isPlausible false for ridge noeffect preset (events fit, biology fails)", 
   assert.ok(!isPlausible(p));
 });
 
-test("hrGaugeState: best preset interim in early-stop zone, final clears threshold", () => {
-  const best = mk({});
-  const gs = hrGaugeState(best, 72);
-  assert.ok(gs.hrM58 < IFLOOR);
-  assert.ok(gs.finalClears);
-  assert.ok(gs.hrForFinal < THRESH);
+test("hrGaugeState: biology-first ELN BAG misses final Z; legacy pooled ridge clears", () => {
+  const bag = paramsFromPreset("best", null, "forward", P, INV);
+  // Fixtures P is LEGACY_REGAL_PRESETS — pooled ridge, not ELN BAG.
+  assert.equal(bag.modelFamily, "pooled");
+  const legacy = hrGaugeState(bag, 72);
+  assert.ok(legacy.hrM58 < IFLOOR);
+  assert.ok(legacy.finalClears);
+  assert.ok(legacy.hrForFinal < THRESH);
+
+  // Live central Best Available Guess is ELN durable exact-80 (~0.75 / Z~1.31).
+  const elnBag = paramsFromPreset("best", REGAL_PRESETS.best, "forward");
+  assert.equal(elnBag.modelFamily, "eln");
+  const gs = hrGaugeState(elnBag, 72);
+  assert.equal(gs.t80, 68);
+  assert.ok(Math.abs(gs.hrForFinal - 0.746) < 0.01);
+  assert.ok(Math.abs(gs.zReadout - 1.31) < 0.02);
+  assert.equal(gs.finalClears, false);
 });
 
 test("hrGaugeState: bear preset HR near win threshold", () => {
@@ -242,11 +278,11 @@ test("inverseSolve cw42 preset yields finite BAT and GPS uncured medians", () =>
   assert.ok(Number.isFinite(ir.sol.gpsu));
 });
 
-test("computeFrozenBestEst: ELN-explicit marginal HR and risk-adj equity $/sh", () => {
+test("computeFrozenBestEst: durable point HR and risk-adj equity $/sh", () => {
   const f = computeFrozenBestEst();
-  assert.ok(Math.abs(f.gpsHr - 0.503593) < 0.001);
+  assert.ok(Math.abs(f.gpsHr - 0.746035) < 0.001);
   assert.ok(Math.abs(f.slsOsRatio - FROZEN_BEST_EST.slsPreset.sls_bench / FROZEN_BEST_EST.slsPreset.sls_os) < 1e-9);
-  assert.match(f.label, /ELN-explicit/);
+  assert.match(f.label, /Durable-family point sensitivity/);
   assert.match(f.label, /risk-adj/i);
   assert.match(f.neutralRidgeHrNote, /Legacy pooled ridge/);
   const riskAdj = computeValuationMetrics(VAL_DEFAULTS);

@@ -280,7 +280,7 @@ async function runRegalMC(document, label) {
     assert.match(status, /widen priors|loosen the floor/i, `${label} low-draw MC should explain next step`);
   } else {
     assert.match(status, /draws · effective N/i, `${label} MC status should summarize draws`);
-    assert.match(stats, /P\(significant at 80 deaths\)/, `${label} MC stats should include final significance`);
+    assert.match(stats, /P\(significant at exactly 80 deaths\)/, `${label} MC stats should include final significance`);
     assert.match(hist, /mc-hist-wrap/, `${label} MC histogram should render`);
   }
 }
@@ -297,7 +297,7 @@ async function assertRegalClearsStaleMC(document, seedSelector, changeSelector) 
   } finally {
     drawCfg.regal = oldRegalDraws;
   }
-  assert.match(document.getElementById("mcStats").textContent, /P\(significant at 80 deaths\)/);
+  assert.match(document.getElementById("mcStats").textContent, /P\(significant at exactly 80 deaths\)/);
   click(document, changeSelector);
   await sleep(20);
   assert.equal(document.getElementById("mcStats").textContent, "");
@@ -412,6 +412,12 @@ test("all pre-canned scenarios click, graph, and run Monte Carlo", { timeout: 30
     assert.ok(document.getElementById("modeForward").classList.contains("active"), `${name} should be forward`);
     assert.equal(document.getElementById("modelFamily").value, "eln", `${name} should activate ELN engine`);
     assert.equal(document.getElementById("bat").disabled, true, `${name} should disable legacy BAT-only slider`);
+    assert.equal(document.getElementById("gpsc").disabled, true, `${name} should disable unused pooled GPS plateau`);
+    assert.equal(document.getElementById("batk").disabled, true, `${name} should disable unused Weibull k`);
+    assert.equal(document.getElementById("autofit").disabled, true, `${name} should disable pooled autofit`);
+    assert.equal(document.getElementById("delay").disabled, false, `${name} should keep GPS onset live`);
+    assert.equal(document.getElementById("cens").disabled, false, `${name} should keep WCLFU live`);
+    assert.ok(document.getElementById("legacyLockBanner")?.textContent, `${name} should explain ELN locks`);
     assert.equal(Number(document.getElementById("bat").value), P[name].bat, `${name} BAT median slider`);
     assert.equal(Number(document.getElementById("batk").value), P[name].batk ?? 1, `${name} BAT shape slider`);
     assert.equal(Number(document.getElementById("gpsc").value), P[name].gpsc, `${name} GPS cure slider`);
@@ -427,6 +433,7 @@ test("all pre-canned scenarios click, graph, and run Monte Carlo", { timeout: 30
     assert.equal(document.querySelector("button[data-inv].p-def")?.dataset.inv, name);
     assert.ok(document.getElementById("modeInverse").classList.contains("active"), `${name} should be inverse`);
     assert.equal(document.getElementById("bat").disabled, true, `${name} should disable derived BAT slider`);
+    assert.equal(document.getElementById("gpsc").disabled, false, `${name} should keep inverse GPS cure live`);
     assert.equal(Number(document.getElementById("gpsc").value), INV[name].gpsc, `${name} GPS cure slider`);
     assert.match(document.getElementById("invStatus").textContent, /Mandatory constraint|reproduce 60\/72\/78/);
     assertRegalRendered(document, `inverse ${name}`, before);

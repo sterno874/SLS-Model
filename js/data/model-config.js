@@ -1,18 +1,91 @@
 /** Canonical model inputs. Keep this module DOM-free so the UI, worker, scripts,
  * and tests all consume exactly the same presets and evidence metadata. */
 
-export const ASSET_VERSION = "20260918-ltfu-recalibration";
+export const ASSET_VERSION = "20261118-topline-hr-lock";
 
 export const TRIAL = Object.freeze({
   randomized: 126,
   perArm: 63,
   enrolledReported2024: 127,
   enrollmentEndMonth: 38,
-  eventMonths: Object.freeze({ interim: 46, december2025: 58, may2026: 63, august2026: 66 }),
-  eventCounts: Object.freeze({ interim: 60, december2025: 72, may2026: 78 }),
+  eventMonths: Object.freeze({ interim: 46, december2025: 58, may2026: 63, august2026: 66, october2026: 68 }),
+  eventCounts: Object.freeze({ interim: 60, december2025: 72, may2026: 78, october2026: 80 }),
   finalEvents: 80,
   finalAlphaOneSided: 0.025,
   designHr: 0.636
+});
+
+export const EVIDENCE_METADATA = Object.freeze({
+  confirmedEventAnchors:Object.freeze([
+    Object.freeze({events:60,month:46,date:"2025-01-23",status:"confirmed",source:"SELLAS interim PR"}),
+    Object.freeze({events:72,month:58,date:"2025-12-29",status:"confirmed",source:"SELLAS trial update PR"}),
+    Object.freeze({events:78,month:63,date:"2026-05-11",status:"confirmed",source:"SELLAS Q1 2026 PR"}),
+    Object.freeze({events:80,month:68,date:"2026-10-28",status:"confirmed",source:"SELLAS 80th-event PR",note:"Announcement date; exact death date not separately disclosed. That PR did not include arm-level HR or Z. Topline followed on 2026-11-17."})
+  ]),
+  augustWording:Object.freeze({month:66,date:"2026-08-11",status:"historical_wording_superseded",defaultEnabled:false,text:"approaching the 80th event",numericCount:null,supersededBy:"80th event announced 2026-10-28"}),
+  event80Announcement:Object.freeze({
+    date:"2026-10-28",
+    month:68,
+    events:80,
+    src:"https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Reaches-80th-Event-in-Phase-3-REGAL-Trial-of-Galinpepimut-S-GPS-in-Acute-Myeloid-Leukemia/default.aspx",
+    globeNewswire:"https://www.globenewswire.com/news-release/2026/10/28/3390187/0/en/sellas-life-sciences-reaches-80th-event-in-phase-3-regal-trial-of-galinpepimut-s-gps-in-acute-myeloid-leukemia.html",
+    nextSteps:"database lock, unblinding, SAP primary-endpoint analysis",
+    toplineGuidance:"superseded by the Nov 17, 2026 topline (HR 0.59, p=0.035)",
+    armLevelHrDisclosed:false
+  }),
+  nonIdentifiable:Object.freeze([
+    "95% CI for the hazard ratio","Kaplan–Meier curves and numbers at risk",
+    "deaths and censoring by arm","secondary endpoints including LFS and MRD",
+    "BAT regimen mix","grade ≥3 adverse-event counts",
+    "SAP joint strata","arm-specific WCLFU",
+    "arm-specific post-randomization HCT timing and post-HCT curves"
+  ])
+});
+
+/** Nov 17, 2026 primary-endpoint topline. Point estimates are locked.
+ *  The 95% CI and Kaplan–Meier curves were not in the release. */
+export const TOPLINE = Object.freeze({
+  date:"2026-11-17",
+  hr:0.59,
+  pTwoSided:0.035,
+  mosGps:24.0,
+  mosBat:14.7,
+  events:80,
+  randomized:126,
+  perArm:63,
+  population:"AML in CR2 or later, or CRp2 or later, ineligible for or unable to undergo allogeneic transplant",
+  control:"investigator’s choice of observation, hypomethylating agent, and/or venetoclax, and/or low-dose cytarabine",
+  ciDisclosed:false,
+  kmDisclosed:false,
+  armDeathsDisclosed:false,
+  secondaryDisclosed:false,
+  safety:"generally well tolerated; treatment-related events mostly grade 1/2 injection-site reactions; no new safety signals reported; counts not released",
+  balance:"prognostic stratification factors well balanced; post-randomization HCT limited and equally distributed",
+  bla:"FDA meeting planned; BLA preparations guided for the first half of 2027",
+  src:"https://ir.sellaslifesciences.com/news/News-Details/2026/SELLAS-Life-Sciences-Announces-Positive-Pivotal-Phase-3-REGAL-Trial-Data-Showing-Immunotherapeutic-Cancer-Vaccine-Galinpepimut-S-GPS-Demonstrated-a-Statistically-Significant-and-Clinically-Meaningful-Improvement-in-Overall-Survival-in-Patients-with-A/default.aspx",
+  label:"SELLAS REGAL topline (17 Nov 2026)"
+});
+
+/** Nov 14, 2022 blinded pooled SAP/protocol update. Not an unblinded efficacy stop. */
+export const SAP_AMENDMENT = Object.freeze({
+  date:"2022-11-14",
+  blindedPooled:true,
+  pooledOs:"about two-fold longer than the original SAP assumption",
+  enrollmentFrom:116,
+  enrollmentLow:125,
+  enrollmentHigh:140,
+  enrolled:126,
+  interimFrom:80,
+  interimTo:60,
+  finalFrom:105,
+  finalTo:80,
+  designHr:0.636,
+  designMosGps:12.6,
+  designMosBat:8.0,
+  spending:"conservative O’Brien–Fleming",
+  fda:"notified through an IND filing",
+  src:"https://www.globenewswire.com/news-release/2022/11/14/2554907/0/en/sellas-life-sciences-announces-update-on-phase-3-regal-clinical-trial-evaluating-lead-asset-galinpepimut-s-in-acute-myeloid-leukemia.html",
+  label:"SELLAS REGAL SAP update (14 Nov 2022)"
 });
 
 export const REGAL_PRESETS = Object.freeze({
@@ -67,10 +140,34 @@ export const DEFAULT_ELN = Object.freeze({
   mixFav: 23, mixInt: 52, mixAdv: 25,
   batMosFav: 20, batMosInt: 16, batMosAdv: 12,
   bat3Fav: 33, bat3Int: 20, bat3Adv: 4,
-  gpsDurFav: 74, gpsDurInt: 51, gpsDurAdv: 0,
-  gpsNonDurableGain: 1,
+  // Independently specified efficacy assumptions. These are not fitted to the
+  // pooled 60/72/78 event trajectory.
+  gpsDurFav: 35, gpsDurInt: 20, gpsDurAdv: 2,
+  gpsNonDurableGain: 1.2,
   gpsXtx: 12, batXtx: 12,
-  benefitModel: "durable"
+  benefitModel: "durable",
+  txMonth: 6, txMedian: 16, txCure: 45
+});
+
+/** Central model-family probabilities are explicit assumptions, not inferred
+ * from blinded pooled event counts. All families retain non-zero mass. */
+export const EFFICACY_FAMILIES = Object.freeze({
+  null: Object.freeze({ label:"Null / shared tail", weight:.20, efficacyHr:1 }),
+  ph: Object.freeze({ label:"Proportional-hazards shift", weight:.20, efficacyHr:.76 }),
+  delayed: Object.freeze({ label:"Delayed / waning benefit", weight:.20, efficacyHr:.64, delay:4, waningMonth:18, waningSpan:18 }),
+  durable: Object.freeze({ label:"Durable / cure benefit", weight:.20 }),
+  responder: Object.freeze({ label:"Leaky / responder benefit", weight:.20, gpsNonDurableGain:1.25 })
+});
+
+export const TIMING_DEFAULTS = Object.freeze({
+  timingMedian:15.5,
+  timingShape:.82,
+  timingTail:.16,
+  timingCens:.10,
+  timingMid:28,
+  timingK:.15,
+  /** Optional wording interpretation is intentionally disabled centrally. */
+  assumeStatus:false
 });
 
 const eln = (overrides) => Object.freeze({ ...DEFAULT_ELN, ...overrides });
@@ -100,10 +197,15 @@ export const ELN_UNCERTAINTY = Object.freeze({
   bat3Fav: { kind: "assumption_range", lo: 25, hi: 42, sd: 4.3, source: "Community/clinical sensitivity" },
   bat3Int: { kind: "assumption_range", lo: 14, hi: 25, sd: 2.8, source: "Community/clinical sensitivity" },
   bat3Adv: { kind: "assumption_range", lo: 1, hi: 9, sd: 2, source: "Community/clinical sensitivity" },
-  gpsDurFav: { kind: "assumption_range", lo: 25, hi: 75, sd: 12.5, source: "GPS durable-response allocation assumption" },
-  gpsDurInt: { kind: "assumption_range", lo: 8, hi: 55, sd: 11.8, source: "GPS durable-response allocation assumption" },
+  gpsDurFav: { kind: "assumption_range", lo: 10, hi: 65, sd: 13, source: "Independent GPS durable-response sensitivity; not event-anchor fitted" },
+  gpsDurInt: { kind: "assumption_range", lo: 3, hi: 45, sd: 10, source: "Independent GPS durable-response sensitivity; not event-anchor fitted" },
   gpsDurAdv: { kind: "assumption_range", lo: 0, hi: 8, sd: 2, source: "Conservative adverse-risk durable-response assumption" },
-  gpsNonDurableGain: { kind: "assumption_range", lo: 1, hi: 1.5, sd: 0.12, source: "Non-durable GPS benefit sensitivity" }
+  gpsNonDurableGain: { kind: "assumption_range", lo: 1, hi: 1.5, sd: 0.12, source: "Non-durable GPS benefit sensitivity" },
+  batXtx: { kind:"assumption_range",lo:3,hi:25,sd:5,source:"REGAL arm-specific post-randomization HCT rate undisclosed" },
+  gpsXtx: { kind:"assumption_range",lo:3,hi:25,sd:5,source:"REGAL arm-specific post-randomization HCT rate undisclosed" },
+  txMonth: { kind:"assumption_range",lo:3,hi:12,sd:2,source:"REGAL post-randomization HCT timing undisclosed" },
+  txMedian: { kind:"assumption_range",lo:10,hi:26,sd:4,source:"Post-HCT OS sensitivity; not REGAL-observed" },
+  txCure: { kind:"assumption_range",lo:25,hi:60,sd:8,source:"Post-HCT long-tail sensitivity; not REGAL-observed" }
 });
 
 export const REGAL_UNCERTAINTY = Object.freeze({
@@ -116,6 +218,12 @@ export const REGAL_UNCERTAINTY = Object.freeze({
   cens: { kind:"assumption_range",lo:.02,hi:.15,sd:.03,source:"Independent OS WCLFU by month 36; conservative range around oncology final-analysis benchmarks, not administrative censoring or treatment discontinuation" },
   mid: { kind:"assumption_range",lo:15,hi:35,sd:3.5,source:"Aggregate enrollment-curve sensitivity" },
   k: { kind:"assumption_range",lo:.08,hi:.30,sd:.04,source:"Aggregate enrollment-shape sensitivity" }
+  ,timingMedian:{kind:"timing_nuisance",lo:11,hi:22,sd:2.2,source:"Pooled event-timing model; informed by confirmed 60/72/78/80 anchors only"}
+  ,timingShape:{kind:"timing_nuisance",lo:.5,hi:1.3,sd:.16,source:"Pooled event-timing model; informed by confirmed 60/72/78/80 anchors only"}
+  ,timingTail:{kind:"timing_nuisance",lo:.05,hi:.30,sd:.06,source:"Pooled event-timing model; informed by confirmed 60/72/78/80 anchors only"}
+  ,timingCens:{kind:"timing_nuisance",lo:.02,hi:.15,sd:.03,source:"Independent OS WCLFU sensitivity in pooled timing model; REGAL-specific rate undisclosed"}
+  ,timingMid:{kind:"timing_nuisance",lo:15,hi:35,sd:3.5,source:"Aggregate enrollment midpoint sensitivity in pooled timing model"}
+  ,timingK:{kind:"timing_nuisance",lo:.08,hi:.30,sd:.04,source:"Aggregate enrollment-shape sensitivity in pooled timing model"}
 });
 
 export const MODEL_INTERVAL_LEVEL=0.90;

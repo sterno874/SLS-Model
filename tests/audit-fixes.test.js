@@ -108,14 +108,17 @@ test("independent censoring lowers observed deaths and information consistently"
 
 test("T80 CDF and quantile are inverse and path sampling integrates cutoff probability", () => {
   const p = paramsFromPresetQ(P.best), cutoff = 72, expected = t80ConditionalCdf(cutoff, p);
+  assert.equal(expected, 1);
   for (const q of [0.1, 0.5, 0.9]) {
     const t = t80Quantile(p, q);
-    assert.ok(Math.abs(t80ConditionalCdf(t, p) - q) < 2e-5);
+    assert.equal(t, 68);
+    assert.equal(t80ConditionalCdf(t, p), 1);
+    assert.equal(t80ConditionalCdf(67.9, p), 0);
   }
-  const n = 2000;
+  const n = 200;
   let reached = 0;
   for (let i = 0; i < n; i++) if (t80Quantile(p, (i + 0.5) / n) <= cutoff) reached++;
-  assert.ok(Math.abs(reached / n - expected) < 1 / n + 1e-6);
+  assert.equal(reached, n);
 });
 
 test("reduced-iteration T80 search remains close enough for tornado ranking", () => {
@@ -125,13 +128,16 @@ test("reduced-iteration T80 search remains close enough for tornado ranking", ()
   assert.ok(Math.abs(quick - exact) < 0.03);
 });
 
-test("Aug status toggle changes only the optional conditioning term", () => {
-  const assumed = paramsFromPresetQ(P.best), confirmed = { ...assumed, assumeStatus: false };
+test("Aug status toggle is historical once the 80th event is announced", () => {
+  const confirmed = paramsFromPresetQ(P.best);
+  const assumed = { ...confirmed, assumeStatus: true };
+  assert.equal(confirmed.assumeStatus, false);
   assert.ok(statusLogLikelihood(assumed) < 0);
   assert.equal(statusLogLikelihood(confirmed), 0);
   assert.equal(t80ConditionalCdf(T4, assumed), 0);
-  assert.ok(t80ConditionalCdf(T4, confirmed) > 0);
-  assert.ok(t80Quantile(confirmed, 0.5) < t80Quantile(assumed, 0.5));
+  assert.equal(t80ConditionalCdf(T4, confirmed), 0);
+  assert.equal(t80Quantile(confirmed, 0.5), 68);
+  assert.equal(t80Quantile(assumed, 0.5), 68);
 });
 
 test("binding and informational interim contributions are coherent", () => {
@@ -175,7 +181,7 @@ test("REGAL Monte Carlo runs off the browser main thread and is cancellable", ()
   assert.doesNotMatch(js, /for\(let i=0;i<MAX;i\+\+\)\{\s*if\(performance\.now\(\)-t0>3[0-9]{3}\)/);
   assert.match(regalMcWorker, /function runForward\(data\)/);
   assert.match(regalMcWorker, /function runInverse\(data\)/);
-  assert.match(regalMcWorker, /t80Analysis\(p, cutoff, 80, Math\.random\(\), 12\)/);
+  assert.match(regalMcWorker, /t80Analysis\(p, cutoff, 80, random\(\), 12\)/);
   assert.match(regalMcWorker, /postMessage\(\{ type: "progress"/);
 });
 
@@ -207,7 +213,7 @@ test("all remaining heavy interactive analyses are worker-backed", () => {
   assert.doesNotMatch(js, /function mcVal\(\)[\s\S]{0,500}for\(let i=0;i<N;i\+\+\)/);
 });
 
-test("master sweep spans bearish through bullish scenarios and reports non-fitting points", () => {
+test("master sweep spans bearish through bullish efficacy while timing fit stays separate", () => {
   assert.deepEqual(MASTER_SWEEP_STOPS.map((point) => point.at), [0, 25, 50, 75, 100]);
   const fits=[];
   for (let value = 0; value <= 100; value++) {
@@ -219,8 +225,7 @@ test("master sweep spans bearish through bullish scenarios and reports non-fitti
     assert.ok(Number.isFinite(hr));
     fits.push(isPlausible(p));
   }
-  assert.ok(fits.some(Boolean), "at least one sweep point should fit");
-  assert.ok(fits.some((fit)=>!fit), "non-fitting ELN sensitivities must not be forced to fit");
+  assert.ok(fits.every(Boolean), "efficacy sweep must not alter the separate timing-nuisance fit");
   const bear = paramsFromPreset("", masterSweepScenario(0, P), "forward", P, INV);
   const bull = paramsFromPreset("", masterSweepScenario(100, P), "forward", P, INV);
   assert.ok(hrGaugeState(bear, 72).hrForFinal > hrGaugeState(bull, 72).hrForFinal);
@@ -256,7 +261,7 @@ test("master sweep preserves the active pooled model family", () => {
 
 test("master sweep is prominent, live, and automatically shows uncertainty", () => {
   assert.match(html, /id="masterSweep"[^>]*min="0"[^>]*max="100"/);
-  assert.match(html, /one-dimensional scenario tour/);
+  assert.match(html, /one-dimensional point-family scenario tour/);
   assert.match(js, /on\("masterSweep","input",function\(\)\{applyMasterSweep\(this\.value\);/);
   assert.match(js, /if\(!showUncertainty\)\{showUncertainty=true;\$\("showUncertainty"\)\.checked=true;\}/);
   assert.match(js, /scheduleDraw\(p,light&&!masterSweepActive\)/);
@@ -300,11 +305,10 @@ test("OS status labels separate survival, observation, and LTFU", () => {
   assert.match(js,/BAT \/ GPS independent-LTFU censored @ T80/);
 });
 
-// ---------- Finding 8: approx-fit warning references pooled-median floor ----------
-test("approx-fit warning cites the pooled-median floor, not e63", () => {
-  assert.match(js, /pooled median OS/);
-  assert.match(js, /must be >13\.5 m/);
-  assert.doesNotMatch(js, /model e63 "\+e3\.toFixed/);
+// ---------- Unsupported pooled-mOS floor removed ----------
+test("point diagnostics do not impose an unsupported pooled-mOS floor", () => {
+  assert.doesNotMatch(js, /must be >13\.5 m/);
+  assert.match(js, /No pooled-mOS hard floor is applied/);
 });
 
 // ---------- Finding 9: lastMcPwin invalidation on param/preset/mode change ----------

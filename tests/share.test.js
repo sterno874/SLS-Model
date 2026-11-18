@@ -52,7 +52,15 @@ test("default (fresh-load) share link is tiny and round-trips exactly", () => {
   assert.match(hash, /^#s1=/);
   assert.ok(hashLen(hash) < 20, `default hash too long: ${hashLen(hash)} (${hash})`);
   assert.deepEqual(decodeShareHash(hash), s);
-  assert.equal(SHARE_SCHEMA_VERSION,4);
+  assert.equal(SHARE_SCHEMA_VERSION,5);
+});
+
+test("schema-v4 deltas retain prior status and efficacy defaults",()=>{
+  const decoded=decodeShareHash("#s1="+b64urlEncode(JSON.stringify({sv:4})));
+  assert.equal(decoded.v,4);
+  assert.equal(decoded.gps.assumeStatus,true);
+  assert.equal(decoded.gps.gpsDurFav,74);
+  assert.equal(decoded.gps.gpsDurInt,51);
 });
 
 test("schema-v3 deltas retain the former central baseline", () => {
@@ -256,6 +264,12 @@ test("main.js wires restoreFromHash to decodeShareHash (not legacy #s= only)", (
   assert.doesNotMatch(mainJs, /location\.hash\.startsWith\("#s="\)/);
 });
 
+test("failure tab round-trips in share hash", () => {
+  const s = clone(DEFAULT_STATE);
+  s.tab = "failure";
+  const decoded = decodeShareHash(buildShareHash(s));
+  assert.equal(decoded.tab, "failure");
+});
 test("biology tab round-trips in share hash", () => {
   const s = freshLoadState();
   s.tab = "biology";

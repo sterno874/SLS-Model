@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  elnRiskBase, sBAT, sGPS, eventsAt, analyzeLR, hazardRatio, T80, t80Analysis, ZFINAL,
+  elnRiskBase, sBAT, sGPS, eventsAt, analyzeLR, analyzeAtEventIndex, hazardRatio, T80, t80Analysis, ZFINAL,
   armStatus
 } from "../js/math/survival.js";
 import {
@@ -45,16 +45,16 @@ test("events and score share the same event kernel",()=>{
 
 test("golden: central ELN marginal-arm readout HR and Z",()=>{
   const p=paramsFromPreset("best",REGAL_PRESETS.best,"forward");
-  const t=T80(p),a=analyzeLR(t,p);
-  assert.ok(Math.abs(t-68.032976)<0.001);
-  assert.ok(Math.abs(a.hr-0.503593)<0.0001);
-  assert.ok(Math.abs(a.z-3.090388)<0.0001);
+  const t=T80(p),a=t80Analysis(p,72),final=analyzeAtEventIndex(a.t80,p,80);
+  assert.equal(t,68);
+  assert.ok(Math.abs(final.hr-0.746035)<0.0001);
+  assert.ok(Math.abs(final.z-1.313360)<0.0001);
 });
 
 test("central WCLFU is evidence-bounded and distinct from survival status",()=>{
   assert.equal(REGAL_PRESETS.best.cens,10);
-  assert.equal(DEFAULT_ELN.gpsDurFav,74);
-  assert.equal(DEFAULT_ELN.gpsDurInt,51);
+  assert.equal(DEFAULT_ELN.gpsDurFav,35);
+  assert.equal(DEFAULT_ELN.gpsDurInt,20);
   assert.equal(DEFAULT_ELN.batXtx,DEFAULT_ELN.gpsXtx);
   assert.deepEqual(
     [REGAL_UNCERTAINTY.cens.lo,REGAL_UNCERTAINTY.cens.hi,REGAL_UNCERTAINTY.cens.sd],
