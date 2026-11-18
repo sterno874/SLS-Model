@@ -76,6 +76,21 @@ test("wald helper is deterministic", () => {
   assert.equal(a.hi, b.hi);
 });
 
+test("bullish and bearish edges stay inside the reconstructed interval", () => {
+  const { outlook, wald } = analyzeTopline();
+  const { magnitude, shape } = outlook;
+  assert.ok(Math.abs(magnitude.bull.hr - wald.lo) < 1e-9);
+  assert.ok(Math.abs(magnitude.bear.hr - wald.hi) < 1e-9);
+  assert.ok(magnitude.bull.median > 30);
+  assert.ok(magnitude.bear.median > 14.7 && magnitude.bear.median < 18);
+  assert.ok(magnitude.bull.s36 > magnitude.bear.s36);
+  assert.ok(magnitude.bull.rmst36 > magnitude.bear.rmst36);
+  assert.ok(Math.abs(shape.bull.medianGps - 24) < 0.2);
+  assert.ok(Math.abs(shape.bear.medianGps - 24) < 0.2);
+  assert.equal(shape.bear.insideCi, true);
+  assert.ok(shape.bull.s36 > shape.bear.s36);
+});
+
 test("KM tab is in the page and states the locked hazard ratio", () => {
   assert.match(html, /id="tab-km"/);
   assert.match(html, /data-tab="km"/);

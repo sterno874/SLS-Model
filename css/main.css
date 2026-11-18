@@ -813,6 +813,7 @@
   .km-table tr.km-on td{background:#eef3fe}
   .km-pick{border:0;background:transparent;color:var(--accent);font-weight:700;cursor:pointer;padding:0;text-align:left}
   .km-claims td{line-height:1.45}
+  .km-h{margin:var(--space-lg) 0 var(--space-sm);font-size:16px}
   @media(max-width:800px){
     .km-lock,.km-statgrid{grid-template-columns:1fr 1fr}
     .km-table{display:block;overflow-x:auto}

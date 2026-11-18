@@ -265,6 +265,72 @@ export function kmScenarios(spec = TOPLINE, wald = waldIntervalFromP(spec.hr, sp
   return rows;
 }
 
+export function restrictedMean(survival, tau = 36, dt = 0.1) {
+  let area = 0;
+  for (let t = 0; t < tau - 1e-9; t += dt) area += ((survival(t) + survival(t + dt)) / 2) * dt;
+  return area;
+}
+
+/** Exponential until the published median, then a shorter residual median. */
+export function lateDropSurvival(median, residualMedian) {
+  const early = weibullSurvival(median, 1);
+  return (t) => {
+    if (t <= median) return early(t);
+    return 0.5 * Math.exp((-LN2 * (t - median)) / residualMedian);
+  };
+}
+
+function armSnapshot(survival, hr, median) {
+  return {
+    hr,
+    median,
+    s12: survival(12),
+    s24: survival(24),
+    s36: survival(36),
+    rmst36: restrictedMean(survival, 36),
+    survival
+  };
+}
+
+function fitLateDrop(spec, wald) {
+  const sBat = weibullSurvival(spec.mosBat, 1);
+  let best = null;
+  for (let residual = 3; residual <= 18.01; residual += 0.5) {
+    const sGps = lateDropSurvival(spec.mosGps, residual);
+    const row = scenarioRow(
+      "late-drop",
+      "Median, then the curve falls",
+      `GPS follows an exponential median of 24 months, then the remaining patients have a ${residual.toFixed(1)}-month median. This is the weakest late tail that still sits inside the reconstructed 95% interval.`,
+      sBat,
+      sGps,
+      spec,
+      wald
+    );
+    if (!row.insideCi) continue;
+    if (!best || row.s36 < best.s36) best = { ...row, residualMedian: residual };
+  }
+  return best;
+}
+
+export function outlooks(spec = TOPLINE, wald = waldIntervalFromP(spec.hr, spec.pTwoSided)) {
+  const curves = phConfidenceCurves(spec, wald);
+  const scenarios = kmScenarios(spec, wald);
+  const plateau = scenarios.find((row) => row.id === "plateau35");
+  const late = fitLateDrop(spec, wald);
+  const bat = armSnapshot(curves.point.sBat, 1, spec.mosBat);
+  return {
+    magnitude: {
+      bat,
+      bull: armSnapshot(curves.lo.sGps, curves.lo.hr, curves.lo.medianGps),
+      bear: armSnapshot(curves.hi.sGps, curves.hi.hr, curves.hi.medianGps)
+    },
+    shape: {
+      bull: plateau,
+      bear: late
+    }
+  };
+}
+
 export function phConfidenceCurves(spec = TOPLINE, wald = waldIntervalFromP(spec.hr, spec.pTwoSided)) {
   const shape = shapeForMedianHr(spec.hr, spec.mosBat, spec.mosGps);
   const arm = (hr) => {
@@ -329,6 +395,7 @@ export function analyzeTopline(spec = TOPLINE) {
     interim: originalPlanInterim(spec),
     scenarios: kmScenarios(spec, wald),
     curves: phConfidenceCurves(spec, wald),
+    outlook: outlooks(spec, wald),
     medianRatio: spec.mosBat / spec.mosGps
   };
 }

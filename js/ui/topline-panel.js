@@ -2,10 +2,11 @@ import { TOPLINE } from "../data/model-config.js";
 import { CLAIM_LINES, analyzeTopline } from "../math/topline.js";
 
 const ANALYSIS = analyzeTopline(TOPLINE);
-let activePane = "shapes";
+let activePane = "outlook";
 let activeScenario = "ph";
 
 const PANES = [
+  ["outlook", "Bull / bear"],
   ["shapes", "KM shapes"],
   ["ci", "95% interval"],
   ["sap", "80-event final"],
@@ -22,7 +23,7 @@ function num(x, d = 2) {
 function drawCurves(canvas, series, tmax, band) {
   if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
-  const W = 920, H = 380;
+  const W = 920, plotH = 340, legendH = 18 * Math.max(series.length, 1) + 8, H = plotH + legendH;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   canvas.style.height = H + "px";
@@ -30,7 +31,7 @@ function drawCurves(canvas, series, tmax, band) {
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const L = 52, R = 16, Tp = 16, B = 36;
+  const L = 52, R = 16, Tp = 16, B = 28 + legendH;
   const X = (t) => L + ((W - L - R) * t) / tmax;
   const Y = (s) => Tp + (H - Tp - B) * (1 - s);
   ctx.font = "11px sans-serif";
@@ -86,14 +87,14 @@ function drawCurves(canvas, series, tmax, band) {
     ctx.stroke();
     ctx.setLineDash([]);
   });
-  let ly = Tp + 8;
+  let ly = plotH + 8;
   series.forEach((arm) => {
     ctx.fillStyle = arm.color;
-    ctx.fillRect(L + 8, ly, 14, 3);
+    ctx.fillRect(L, ly, 14, 3);
     ctx.fillStyle = "#243040";
     ctx.font = "12px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(arm.label, L + 28, ly + 4);
+    ctx.fillText(arm.label, L + 20, ly + 4);
     ly += 16;
   });
 }
@@ -115,6 +116,44 @@ function scenarioTable(rows) {
     <thead><tr><th>Curve family</th><th>Log-rank HR</th><th>GPS median</th><th>GPS alive @12m</th><th>@24m</th><th>@36m</th><th>Vs locked HR</th></tr></thead>
     <tbody>${body}</tbody>
   </table>`;
+}
+
+function outlookHtml() {
+  const { magnitude, shape } = ANALYSIS.outlook;
+  const bull = magnitude.bull;
+  const bear = magnitude.bear;
+  const tail = shape.bull;
+  const drop = shape.bear;
+  return `<p>The printed result stays HR 0.59 and medians 24.0 vs 14.7. These two readings are the edges of what that release still allows. They are not forecasts, and they are not the missing Kaplan–Meier plot.</p>
+    <h3 class="km-h">How large the benefit can still be</h3>
+    <p>Hold BAT at 14.7 months and move GPS along the reconstructed 95% interval. The bullish edge is the low end of that interval. The bearish edge is the high end, close to no difference.</p>
+    <div class="chart-wrap"><canvas id="kmOutlookChart" aria-label="Bullish and bearish overall survival curves at the reconstructed confidence bounds"></canvas></div>
+    <table class="km-table">
+      <thead><tr><th></th><th>BAT</th><th>Bullish edge</th><th>Bearish edge</th></tr></thead>
+      <tbody>
+        <tr><td>Hazard ratio</td><td>1</td><td>${num(bull.hr)}</td><td>${num(bear.hr)}</td></tr>
+        <tr><td>GPS median</td><td>${num(magnitude.bat.median, 1)} mo</td><td>${num(bull.median, 1)} mo</td><td>${num(bear.median, 1)} mo</td></tr>
+        <tr><td>Alive at 12 months</td><td>${pct(magnitude.bat.s12)}</td><td>${pct(bull.s12)}</td><td>${pct(bear.s12)}</td></tr>
+        <tr><td>Alive at 24 months</td><td>${pct(magnitude.bat.s24)}</td><td>${pct(bull.s24)}</td><td>${pct(bear.s24)}</td></tr>
+        <tr><td>Alive at 36 months</td><td>${pct(magnitude.bat.s36)}</td><td>${pct(bull.s36)}</td><td>${pct(bear.s36)}</td></tr>
+        <tr><td>Months alive through year 3</td><td>${num(magnitude.bat.rmst36, 1)}</td><td>${num(bull.rmst36, 1)}</td><td>${num(bear.rmst36, 1)}</td></tr>
+      </tbody>
+    </table>
+    <h3 class="km-h">Same published medians, different tails</h3>
+    <p>A second pair keeps both published medians and only changes the shape. The bullish shape is a 35% plateau. The bearish shape hits 24 months and then drops. Log-rank HR is ${num(tail.hr)} on the plateau and ${num(drop.hr)} on the late drop. Alive at 36 months is ${pct(tail.s36)} versus ${pct(drop.s36)}.</p>
+    <div class="chart-wrap"><canvas id="kmOutlookShapeChart" aria-label="Bullish plateau and bearish late-drop curves that both pass through the published medians"></canvas></div>
+    <table class="km-table km-claims">
+      <thead><tr><th>Still unpublished</th><th>Bullish reading</th><th>Bearish reading</th></tr></thead>
+      <tbody>
+        <tr><td>Kaplan–Meier</td><td>The arms separate and the gap is still wide at three years. GPS 36-month survival can sit near ${pct(bull.s36)} if the truth is the low end of the interval, or near ${pct(tail.s36)} if the median stays 24 months and a tail is real.</td><td>The curves separate, then close. At the high end of the interval the GPS median is only ${num(bear.median, 1)} months. Even with the published 24-month median, survival can be down to about ${pct(drop.s36)} by 36 months.</td></tr>
+        <tr><td>Confidence interval</td><td>The favorable end of the reconstructed interval is HR ${num(bull.hr)}. That is a large, durable reduction in the hazard of death.</td><td>The unfavorable end is HR ${num(bear.hr)}. The result still favors GPS, and it is close enough to 1 that a small benefit fits the same p-value.</td></tr>
+        <tr><td>Leukemia-free survival and MRD</td><td>Remission length and residual disease move with overall survival, which fits a maintenance vaccine working before relapse.</td><td>Overall survival can look better than remission length if later salvage, rather than GPS, accounts for part of the gap.</td></tr>
+        <tr><td>Control arm and censoring</td><td>The win holds against active best-available treatment, with censoring similar on both arms. The company already said prognostic factors and the few transplants were balanced.</td><td>An observation-heavy control arm, or more GPS patients leaving the survival clock early, can stretch the reported medians without a large ongoing hazard reduction.</td></tr>
+        <tr><td>Safety counts</td><td>The qualitative release stands: mostly mild injection-site reactions, no new safety signal, and little added toxicity in a frail population.</td><td>Grade 3 or higher events, serious events, and discontinuations are still untabulated. Those counts can change the risk-benefit reading without changing HR 0.59.</td></tr>
+        <tr><td>CR1 and other WT1 uses</td><td>A large CR2 maintenance result is a stronger platform signal. It still does not enroll CR1 or solid tumors.</td><td>A fragile CR2 result, with the interval near 1, is a weaker reason to expect the same effect in CR1 or in bulky disease.</td></tr>
+      </tbody>
+    </table>
+    <p class="field-note">Both edges use the same locked inputs: HR 0.59, two-sided p=0.035, and the two medians. The interval is the same-test reconstruction. Months alive through year 3 are the area under the curve to month 36.</p>`;
 }
 
 function shapesHtml() {
@@ -173,6 +212,7 @@ function claimsHtml() {
 }
 
 function paneHtml() {
+  if (activePane === "outlook") return outlookHtml();
   if (activePane === "shapes") return shapesHtml();
   if (activePane === "ci") return ciHtml();
   if (activePane === "sap") return sapHtml();
@@ -180,6 +220,19 @@ function paneHtml() {
 }
 
 function paint() {
+  if (activePane === "outlook") {
+    const { magnitude, shape } = ANALYSIS.outlook;
+    drawCurves(document.getElementById("kmOutlookChart"), [
+      { s: magnitude.bat.survival, color: "#d64545", label: "BAT · median " + num(magnitude.bat.median, 1) + " mo" },
+      { s: magnitude.bull.survival, color: "#1f9d55", label: "Bullish GPS · HR " + num(magnitude.bull.hr) + " · median " + num(magnitude.bull.median, 1) },
+      { s: magnitude.bear.survival, color: "#d98a00", label: "Bearish GPS · HR " + num(magnitude.bear.hr) + " · median " + num(magnitude.bear.median, 1) }
+    ], 48);
+    drawCurves(document.getElementById("kmOutlookShapeChart"), [
+      { s: shape.bull.sBat, color: "#d64545", label: "BAT · median " + num(shape.bull.medianBat, 1) + " mo" },
+      { s: shape.bull.sGps, color: "#1f9d55", label: "Bullish tail · HR " + num(shape.bull.hr) + " · 36m " + pct(shape.bull.s36) },
+      { s: shape.bear.sGps, color: "#d98a00", label: "Bearish drop · HR " + num(shape.bear.hr) + " · 36m " + pct(shape.bear.s36) }
+    ], 48);
+  }
   if (activePane === "shapes") {
     const row = ANALYSIS.scenarios.find((item) => item.id === activeScenario) || ANALYSIS.scenarios[0];
     drawCurves(document.getElementById("kmShapeChart"), [
